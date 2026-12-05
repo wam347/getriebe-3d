@@ -23,7 +23,9 @@ body.ui-compact .tool-dock { left: 10px; right: 92px; bottom: 10px; transform: n
 .tool-btn .tn { font-size: 10px; line-height: 1.15; text-align: center; max-height: 2.4em; overflow: hidden; }
 .tool-btn:hover { background: rgba(255,255,255,.06); color: #fff; }
 .tool-btn.on { background: rgba(245,158,11,.18); border-color: #f59e0b; color: #fff; }
-body.ui-phone .tool-dock { display: flex; left: 6px; right: 60px; bottom: 6px; } body.ui-phone .tool-btn .tn { display: none; } body.ui-phone .tool-btn { width: 40px; }
+body.ui-phone #bottom-dock.tool-dock { display: flex; left: 6px; right: 58px; bottom: calc(112px + var(--sab, 0px)); max-width: none; transform: none; gap: 6px; padding: 4px 6px; }
+body.ui-phone .tool-dock .tgrp-h { display: none; } body.ui-phone .tool-dock .tgrp { padding-right: 6px; }
+body.ui-phone .tool-btn .tn { display: none; } body.ui-phone .tool-btn { width: 40px; height: 40px; min-height: 0; padding: 0; justify-content: center; }
 body.ui-phone #side { bottom: 64px; }
 
 /* Werkstatt-Panel */

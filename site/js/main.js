@@ -702,7 +702,7 @@ function startFlow() {
 // Kamera wandert beim Kraftfluss mit: schräg von vorn auf das aktuelle Bauteil (bei Wellen etwas weiter weg)
 function flowCam(pos) {
   const e = G.parts.get(pos); const c = e.center.clone().add(e.curP).multiplyScalar(S);
-  const dist = THREE.MathUtils.clamp(e.size.length() * S * 2.2, 1.1, 2.6);
+  const dist = THREE.MathUtils.clamp(e.size.length() * S * 3.2 + 1.2, 2.4, 4.0); // genug Abstand, damit die Umgebung sichtbar bleibt
   const dir = new THREE.Vector3(0.25, 0.35, 1).normalize();
   flyTo(c.clone().addScaledVector(dir, dist), c, 1.1);
 }

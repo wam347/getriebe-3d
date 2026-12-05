@@ -407,7 +407,7 @@ export function buildGearbox() {
     const paint = m('paint'), mach = m('machined');
     const s = outline(FLG); s.holes.push(circlePath(0, 0, 23.5)); for (const p of [...SCREW_POS, ...PIN_POS]) s.holes.push(circlePath(p.z, p.y, 3.3));
     g.add(slab(s, 0.6, 7, mach));
-    g.add(lathe([[23.5, 7], [55, 7], [40, 56], [31.5, 60], [31.5, 74], [13, 74], [13, 72], [23.5, 72], [23.5, 48], [38.6, 44], [46.9, 17], [23.5, 17], [23.5, 7]], paint, 72));
+    g.add(lathe([[23.5, 7], [55, 7], [40, 56], [31.5, 60], [31.5, 74], [23.5, 74], [23.5, 48], [38.6, 44], [46.9, 17], [23.5, 17], [23.5, 7]], paint, 72));
     // Gewindebohrungen für Abdrück-/Aufhängeschrauben wie in der Zeichnung angedeutet
     return { paint, mach };
   }, { clip: true });
