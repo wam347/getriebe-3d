@@ -61,8 +61,8 @@ const CLIP_PARTS = [1, 2, 23, 28, 29, 31, 32, 33, 38];
 const capMeshes = [];
 for (const pos of CLIP_PARTS) {
   for (const m of G.parts.get(pos).meshes) {
-    if (!m.material.isMeshStandardMaterial) continue;
-    const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: CUT_COLOR, side: THREE.BackSide, clippingPlanes: [cutPlane] }));
+    if (!m.material.isMeshStandardMaterial || m.material.side !== THREE.FrontSide) continue;
+    const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: CUT_COLOR, side: THREE.BackSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 }));
     cap.visible = false; cap.userData.noPick = true; cap.userData.cap = true;
     m.add(cap); capMeshes.push(cap);
   }
@@ -180,7 +180,6 @@ function applyView() {
     if (m.userData.cap) continue;
     const mat = m.material;
     mat.clippingPlanes = view.section ? [cutPlane] : null;
-    mat.side = view.section ? THREE.DoubleSide : (mat.userData.side0 ?? (mat.userData.side0 = mat.side));
     const housing = [1, 2, 23].includes(pos);
     mat.transparent = housing && view.xray && !view.section; mat.opacity = mat.transparent ? 0.18 : 1; mat.depthWrite = !mat.transparent;
     mat.needsUpdate = true;
@@ -188,6 +187,7 @@ function applyView() {
   capMeshes.forEach(c => c.visible = view.section);
   G.extras.visible = !view.section;
   G.oil.visible = W.oil.l > 0.005 && (view.section || view.xray);
+  G.oil.material.clippingPlanes = view.section ? [cutPlane] : null; G.oil.material.needsUpdate = true;
   G.motor.visible = view.motor;
   document.querySelectorAll('[data-toggle]').forEach(b => b.classList.toggle('active', b.dataset.toggle === 'side' ? $('#side').classList.contains('open') : b.dataset.toggle === 'explode' ? view.explode > 0 : !!view[b.dataset.toggle]));
   $('#explode-slider').hidden = !(view.explode > 0);

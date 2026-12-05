@@ -267,19 +267,19 @@ export function buildGearbox() {
   add(1, null, (g) => {
     const paint = m('paint'), mach = m('machined');
     // Seitenwände mit der Außenkontur der Zeichnung
-    const side = [[-118, -95], [-9, -95], [-9, topY(-9)], [-108, 41.8], [-118, 31]];
+    const side = [[-118, -95], [-8.5, -95], [-8.5, topY(-8.5)], [-108, 41.8], [-118, 31]];
     g.add(prof(side, W_IN, W_OUT, paint), prof(side, -W_OUT, -W_IN, paint));
     // Decke (schräg), Boden, linke Wand
-    g.add(prof([[-118, 31], [-108, 41.8], [-9, topY(-9)], [-9, topY(-9) - 7], [-110, 34]], -W_IN, W_IN, paint));
-    g.add(prof([[-118, -95], [-9, -95], [-9, -87.5], [-110, -87.5], [-110, -87]], -W_IN, W_IN, paint));
+    g.add(prof([[-118, 31], [-108, 41.8], [-8.5, topY(-8.5)], [-8.5, topY(-8.5) - 7], [-110, 34]], -W_IN - 0.5, W_IN + 0.5, paint));
+    g.add(prof([[-118, -95], [-8.5, -95], [-8.5, -87.5], [-110, -87.5], [-110, -87]], -W_IN - 0.5, W_IN + 0.5, paint));
     // schräger Kammerboden (Ölsumpf an der Trennfuge) mit Kernaussparung darunter
-    g.add(prof([[-62, -63], [-9, floorY(-9)], [-9, floorY(-9) - 7], [-62, -70]], -W_IN, W_IN, paint));
-    g.add(prof([[-30, floorY(-30) - 6], [-9, floorY(-9) - 6], [-9, -87.5], [-30, -87.5]], -W_IN, W_IN, paint));
-    g.add(prof([[-110, -66], [-77, -66], [-77, -58], [-110, -58]], -W_IN, W_IN, paint)); // Rippe zwischen den Kernaussparungen
-    const lw = new THREE.Shape(); roundRect(lw, -W_IN, -87.5, W_IN, 34, 3); lw.holes.push(circlePath(0, 0, 26));
+    g.add(prof([[-62, -63], [-8.5, floorY(-8.5)], [-8.5, floorY(-8.5) - 7], [-62, -70]], -W_IN - 0.5, W_IN + 0.5, paint));
+    g.add(prof([[-30, floorY(-30) - 6], [-8.5, floorY(-8.5) - 6], [-8.5, -87.5], [-30, -87.5]], -W_IN - 0.5, W_IN + 0.5, paint));
+    g.add(prof([[-110, -66], [-77, -66], [-77, -58], [-110, -58]], -W_IN - 0.5, W_IN + 0.5, paint)); // Rippe zwischen den Kernaussparungen
+    const lw = new THREE.Shape(); roundRect(lw, -W_IN - 0.5, -87.5, W_IN + 0.5, 34, 3); lw.holes.push(circlePath(0, 0, 26));
     g.add(slab(lw, -118, -110, paint));
     // Lagerwand W1 (Abtriebslager rechts + Ritzelwellenlager links), unten in den schrägen Boden übergehend
-    const w1 = new THREE.Shape(); roundRect(w1, -W_IN, -70, W_IN, 36, 2); w1.holes.push(circlePath(0, 0, 26)); w1.holes.push(circlePath(0, -45, 20));
+    const w1 = new THREE.Shape(); roundRect(w1, -W_IN - 0.5, -70, W_IN + 0.5, 36, 2); w1.holes.push(circlePath(0, 0, 26)); w1.holes.push(circlePath(0, -45, 20));
     g.add(slab(w1, -78, -62, paint));
     // Lagernabe W2 für das Ritzelwellenlager an der Trennfuge (Rippe vom Boden)
     const w2 = new THREE.Shape(); w2.moveTo(-14, -87); w2.lineTo(14, -87); w2.lineTo(14, -45); w2.absarc(0, -45, 28, 0, Math.PI, false); w2.lineTo(-14, -87);
@@ -293,7 +293,7 @@ export function buildGearbox() {
     for (const p of [...SCREW_POS, ...PIN_POS]) fl.holes.push(circlePath(p.z, p.y, 3.2));
     g.add(slab(fl, -9, 0, mach));
     // Füße (Fußleisten links und rechts, Mitte freigestellt)
-    for (const [x0, x1, y0] of [[-127, -96, -105], [-96, -32, -99], [-32, -9, -105]]) g.add(prof([[x0, y0], [x1, y0], [x1, -95], [x0, -95]], -66, 66, paint));
+    g.add(prof([[-127, -105], [-96, -105], [-96, -99], [-32, -99], [-32, -105], [-8.5, -105], [-8.5, -94.6], [-127, -94.6]], -66, 66, paint));
     for (const z of [-54, 54]) for (const x of [-114, -20]) { const h = new THREE.CylinderGeometry(4.5, 4.5, 10.5, 20); h.translate(x, -100, z); g.add(new THREE.Mesh(h, new THREE.MeshStandardMaterial({ color: 0x111317 }))); }
     // Auge für die Ölablassschraube (vorne) und für die Einfüllschraube (oben an der Trennfuge)
     const eye = new THREE.CylinderGeometry(13, 13, 3, 32); eye.rotateX(Math.PI / 2); eye.translate(-26, -85, W_OUT + 1.5); g.add(new THREE.Mesh(eye, mach));
