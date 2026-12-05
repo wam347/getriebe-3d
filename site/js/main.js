@@ -689,7 +689,6 @@ function startFlow() {
   if (W.probe.running) toggleProbe();
   stopFlow(); if (!needAssembled()) return;
   view._prevSection = view.section; view.section = true; view.explode = 0; applyView(); updateTargets();
-  flyTo(new THREE.Vector3(-0.75, 0.5, 3.4), new THREE.Vector3(-0.55, -0.3, 0), 1);
   flowRun = { i: 0, playing: true };
   const b = $('#seq-banner'); b.classList.add('open'); b.classList.remove('probe');
   $('#seq-kind').textContent = '⚡ KRAFTFLUSS'; $('#seq-extra').innerHTML = '';
@@ -698,11 +697,19 @@ function startFlow() {
   showFlowStep();
   flowRun.timer = setInterval(() => { if (flowRun?.playing) { if (flowRun.i < FLOW.length - 1) { flowRun.i++; showFlowStep(); } else { flowRun.playing = false; $('#seq-play').textContent = '▶'; taskEvent('flow'); } } }, 2600);
 }
+// Kamera wandert beim Kraftfluss mit: schräg von vorn auf das aktuelle Bauteil (bei Wellen etwas weiter weg)
+function flowCam(pos) {
+  const e = G.parts.get(pos); const c = e.center.clone().add(e.curP).multiplyScalar(S);
+  const dist = THREE.MathUtils.clamp(e.size.length() * S * 2.2, 1.1, 2.6);
+  const dir = new THREE.Vector3(0.25, 0.35, 1).normalize();
+  flyTo(c.clone().addScaledVector(dir, dist), c, 1.1);
+}
 function showFlowStep() {
   const f = FLOW[flowRun.i];
   glow.clear();
   FLOW.slice(0, flowRun.i).forEach(x => setGlow(x.pos, HL.flow, 0.12));
   setGlow(f.pos, HL.bad, 0.7); // aktuelles Bauteil rot, bereits durchlaufene bleiben gelb
+  flowCam(f.pos);
   $('#seq-count').textContent = `${flowRun.i + 1} / ${FLOW.length}`;
   $('#seq-bar').style.width = ((flowRun.i + 1) / FLOW.length * 100) + '%';
   $('#seq-title').textContent = `${P[f.pos].name} (Pos. ${f.pos})`;
@@ -1000,7 +1007,7 @@ function stepStream(now) {
   if (!streamAnim) return;
   const t = (now - streamAnim.s) / streamAnim.d;
   if (t >= 1) { G.stream.visible = false; streamAnim = null; refreshAll(false); return; }
-  const a = G.DRAIN.clone(), b = streamAnim.wanne ? new THREE.Vector3(-26, BENCH_Y + 5, 104) : new THREE.Vector3(-26, BENCH_Y + 1.5, 95);
+  const a = G.DRAIN.clone(), b = streamAnim.wanne ? new THREE.Vector3(-26, BENCH_Y + 5, 92) : new THREE.Vector3(-26, BENCH_Y + 1.5, 95);
   const thin = t > 0.75 ? 1 - (t - 0.75) / 0.25 * 0.7 : 1;
   const mid = a.clone().lerp(b, 0.5), len = a.distanceTo(b);
   G.stream.position.copy(mid); G.stream.scale.set(thin, len, thin);

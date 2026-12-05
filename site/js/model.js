@@ -577,11 +577,11 @@ export function buildGearbox() {
   const tray = new THREE.Group(); root.add(tray);
   { const w = m('zinc', { color: 0x8c9aa6, side: THREE.DoubleSide });
     const add2 = (sx, sy, sz, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), w); b.position.set(x, y, z); tray.add(b); };
-    const cx = -26, cz = 112, y0 = BENCH_Y;
-    add2(84, 1.5, 74, cx, y0 + 0.75, cz);                                    // Boden
-    add2(84, 14, 1.5, cx, y0 + 7, cz - 36.25); add2(84, 14, 1.5, cx, y0 + 7, cz + 36.25); // Längswände
-    add2(1.5, 14, 71, cx - 41.25, y0 + 7, cz); add2(1.5, 14, 71, cx + 41.25, y0 + 7, cz); // Stirnwände
-    const o = new THREE.Mesh(new THREE.BoxGeometry(80, 4, 70), m('oilOld')); o.position.set(cx, y0 + 3.6, cz); o.userData.trayOil = true; tray.add(o); o.visible = false;
+    const cx = -26, cz = 99, y0 = BENCH_Y;                                    // nah am Gehäuse, damit ausgebaute Teile frei liegen
+    add2(84, 1.5, 60, cx, y0 + 0.75, cz);                                    // Boden
+    add2(84, 14, 1.5, cx, y0 + 7, cz - 29.25); add2(84, 14, 1.5, cx, y0 + 7, cz + 29.25); // Längswände
+    add2(1.5, 14, 57, cx - 41.25, y0 + 7, cz); add2(1.5, 14, 57, cx + 41.25, y0 + 7, cz); // Stirnwände
+    const o = new THREE.Mesh(new THREE.BoxGeometry(80, 4, 56), m('oilOld')); o.position.set(cx, y0 + 3.6, cz); o.userData.trayOil = true; tray.add(o); o.visible = false;
     tray.visible = false; tray.traverse(x => x.userData.noPick = true); }
 
   // Teilmittelpunkte und Bounding-Boxen im Grundzustand
