@@ -1093,4 +1093,32 @@ initMobile({ onDoubleTap: (e) => { const h = pick(e); if (h?.object.userData.pos
 initI18n();
 window.__gt = { W, G, view, select, startScenario, SCENARIOS, flyTo, camera, controls, refreshAll, toggleProbe, doRemove, startFlow, setTool: (t) => { tool = t; renderDock(); } };
 // Offline-Betrieb (nur über https oder localhost)
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
+{
+  const b = document.createElement('button'); b.id = 'btn-offline'; b.title = 'App für den Offline-Betrieb speichern';
+  $('#areas').appendChild(b);
+  let swReady = false;
+  const status = () => {
+    b.classList.toggle('ready', swReady && navigator.onLine); b.classList.toggle('off', !navigator.onLine);
+    b.innerHTML = navigator.onLine ? (swReady ? '<span class="ic">✅</span> Offline bereit' : '<span class="ic">📥</span> Offline') : '<span class="ic">📴</span> Offline-Modus';
+  };
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const done = () => { swReady = true; status(); };
+      if (reg.active) done();
+      navigator.serviceWorker.ready.then(done);
+    }).catch(e => console.warn('Service Worker:', e));
+    let had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('Eine neue Version wurde geladen. Seite neu laden, um sie zu benutzen.', 'info'); had = true; });
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'docs-cached') toast(e.data.n ? `Die Unterlagen (${e.data.n}) sind jetzt auch offline verfügbar.` : 'Es sind keine Unterlagen hinterlegt.', 'info'); });
+  }
+  b.onclick = async () => {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) return toast('Offline-Betrieb geht nur über https:// (oder localhost).', 'warn');
+    if (!swReady) return toast('Die App wird gerade für den Offline-Betrieb gespeichert – einen Moment …', 'info');
+    if (!navigator.onLine) return toast('Du bist offline. Werkstatt, Kraftfluss, Rechner, Lexikon und Quiz-Übung funktionieren. Anmelden, Bestenliste und Aufträge abgeben gehen erst wieder mit Netz.', 'info');
+    toast('Die App ist offline verfügbar. Jetzt werden noch die Unterlagen gespeichert …', 'info');
+    (await navigator.serviceWorker.ready).active.postMessage('cache-docs');
+  };
+  addEventListener('online', () => { status(); toast('Wieder online.', 'info'); });
+  addEventListener('offline', () => { status(); toast('Offline – die App läuft weiter. Anmelden, Bestenliste und Ergebnisse speichern gehen erst wieder mit Netz.', 'warn'); });
+  status();
+}

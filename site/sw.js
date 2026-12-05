@@ -21,12 +21,29 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+// Unterlagen auf Wunsch komplett für offline speichern
+self.addEventListener('message', (e) => {
+  if (e.data === 'cache-docs') e.waitUntil((async () => {
+    const c = await caches.open(MANUALS); let n = 0;
+    try {
+      const list = await (await fetch('api/unterlagen', { cache: 'no-store' })).json();
+      for (const f of list) { const p = 'unterlagen/' + encodeURIComponent(f); try { const r = await fetch(p); if (r.ok) { await c.put(p, r); n++; } } catch (err) { } }
+      await c.put('api/unterlagen', new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json' } }));
+    } catch (err) { }
+    (await self.clients.matchAll()).forEach(cl => cl.postMessage({ type: 'docs-cached', n }));
+  })());
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   // Server-Daten (Anmeldung, Bestenliste …) nie aus dem Cache
+  if (url.pathname === '/api/unterlagen') { // Liste: aus dem Netz, offline die gespeicherte
+    e.respondWith(fetch(req).catch(async () => (await (await caches.open(MANUALS)).match('api/unterlagen')) || new Response('[]', { headers: { 'Content-Type': 'application/json' } })));
+    return;
+  }
   if (url.pathname.startsWith('/api/') || url.pathname === '/offline-manifest.json' || url.pathname === '/sw.js') return;
   // Unterlagen: aus dem Netz, Kopie für offline aufheben
   if (url.pathname.startsWith('/unterlagen/')) {

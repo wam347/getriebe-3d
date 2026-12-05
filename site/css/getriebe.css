@@ -136,3 +136,7 @@ body.ui-phone #side { bottom: 64px; }
 .spill-box[hidden]{display:none}
 .spill-box .ws-tog:disabled{opacity:.4;cursor:not-allowed}
 .pos-label.named { font-weight: 600; font-size: 11px; white-space: nowrap; border-radius: 8px; padding: 0 7px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+/* Offline-Status in der Bereichsleiste */
+#btn-offline { margin-left: 6px; border-left: 1px solid rgba(255,255,255,.12) !important; }
+#btn-offline.ready { color: #86efac; }
+#btn-offline.off { color: #fbbf24; }
