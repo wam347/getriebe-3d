@@ -200,16 +200,42 @@ function rwdr(d, D, b, x0, lipDir, mats) {
   return grp;
 }
 /** Zylinderschraube ISO 4762 mit Innensechskant; Kopfauflage bei xHead, Schaft in +X-Richtung */
+const hexPath = (s) => { const p = new THREE.Path(); const R = s / 2 / Math.cos(Math.PI / 6); for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU; i ? p.lineTo(R * Math.cos(a), R * Math.sin(a)) : p.moveTo(R * Math.cos(a), R * Math.sin(a)); } return p; };
+const DARK = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9, metalness: 0.2 });
+/** Zylinderschraube ISO 4762 mit echtem Innensechskant; Kopfauflage bei xHead, Schaft in dir-Richtung */
 function capScrew(d, l, xHead, y, z, mat, dir = 1) {
-  const dk = d * 1.5, k = d, s = d * 0.83;
+  const dk = d * 1.5, k = d, s = d * 0.83, t = k * 0.55;
+  const xo = xHead - dir * k;                    // Kopfoberseite
+  const parts = [];
+  const solid = new THREE.CylinderGeometry(dk / 2, dk / 2, k - t, 28); solid.rotateZ(Math.PI / 2); solid.translate((xHead + xo + dir * t) / 2, y, z); parts.push(solid.toNonIndexed());
+  const ring = new THREE.Shape(); ring.absarc(0, 0, dk / 2, 0, TAU, false); ring.holes.push(hexPath(s));
+  const rg = extrudeX(ring, Math.min(xo, xo + dir * t), Math.max(xo, xo + dir * t), { curveSegments: 28 }); rg.translate(0, y, z); parts.push(rg.toNonIndexed());
+  const shank = new THREE.CylinderGeometry(d / 2 * 0.92, d / 2 * 0.92, l, 18); shank.rotateZ(Math.PI / 2); shank.translate(xHead + dir * l / 2, y, z); parts.push(shank.toNonIndexed());
   const grp = new THREE.Group();
-  const head = new THREE.CylinderGeometry(dk / 2, dk / 2, k, 28); head.rotateZ(Math.PI / 2); head.translate(xHead - dir * k / 2, y, z);
-  const shank = new THREE.CylinderGeometry(d / 2 * 0.92, d / 2 * 0.92, l, 18); shank.rotateZ(Math.PI / 2); shank.translate(xHead + dir * l / 2, y, z);
-  grp.add(new THREE.Mesh(mergeGeometries([head, shank]), mat));
-  const hex = new THREE.CylinderGeometry(s / 2 / Math.cos(Math.PI / 6), s / 2 / Math.cos(Math.PI / 6), 0.5, 6); hex.rotateZ(Math.PI / 2); hex.translate(xHead - dir * (k + 0.05), y, z);
-  grp.add(new THREE.Mesh(hex, new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 })));
+  const g = mergeGeometries(parts); g.computeVertexNormals(); grp.add(new THREE.Mesh(g, mat));
+  const bot = new THREE.CylinderGeometry(s / 2 / Math.cos(Math.PI / 6), s / 2 / Math.cos(Math.PI / 6), 0.2, 6); bot.rotateZ(Math.PI / 2); bot.translate(xo + dir * (t - 0.1), y, z);
+  grp.add(new THREE.Mesh(bot, DARK));
   return grp;
 }
+/** Gewindestift mit Innensechskant, Achse Y, Stirnfläche oben bei yTop */
+function setScrew(d, l, x, yTop, mat) {
+  const s = d * 0.5, t = d * 0.6;
+  const ring = new THREE.Shape(); ring.absarc(0, 0, d / 2, 0, TAU, false); ring.holes.push(hexPath(s));
+  const rg = extrudeX(ring, 0, t, { curveSegments: 20 }).toNonIndexed();
+  const solid = new THREE.CylinderGeometry(d / 2, d / 2, l - t, 18); solid.rotateZ(Math.PI / 2); solid.translate(t + (l - t) / 2, 0, 0);
+  const g = mergeGeometries([rg, solid.toNonIndexed()]); g.rotateZ(-Math.PI / 2); g.translate(x, yTop, 0); g.computeVertexNormals();
+  const grp = new THREE.Group(); grp.add(new THREE.Mesh(g, mat));
+  const bot = new THREE.CylinderGeometry(s / 2 / Math.cos(Math.PI / 6), s / 2 / Math.cos(Math.PI / 6), 0.2, 6); bot.translate(x, yTop - t + 0.1, 0); grp.add(new THREE.Mesh(bot, DARK));
+  return grp;
+}
+/** Gewindebohrung (Innenfläche mit Gewindegängen), Achse X von x0 bis x1 */
+function threadBore(r, x0, x1, pitch = 1.5) {
+  const pr = []; for (let x = x0; x <= x1 + 1e-6; x += pitch / 2) pr.push([pr.length % 2 ? r - 0.55 : r, x]);
+  return lathe(pr, new THREE.MeshStandardMaterial({ color: 0x5b6068, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide }), 40);
+}
+/** Lathe-Mesh mit Achse Y bzw. Z (statt X) */
+const toY = (mesh) => { mesh.geometry.rotateZ(Math.PI / 2); return mesh; };
+const toZ = (mesh) => { mesh.geometry.rotateY(-Math.PI / 2); return mesh; };
 function hexHead(sw, h, cx, cy, cz, axis, mat) {
   const g = new THREE.CylinderGeometry(sw / 2 / Math.cos(Math.PI / 6), sw / 2 / Math.cos(Math.PI / 6), h, 6);
   if (axis === 'x') g.rotateZ(Math.PI / 2);
@@ -219,7 +245,7 @@ function hexHead(sw, h, cx, cy, cz, axis, mat) {
 
 // ---------------------------------------------------------------- Umrisse nach Zusammenbauzeichnung SG 150 (Blatt 1)
 // Lage wie in der Zeichnung: Abtrieb links (x < 0), Trennfuge x = 0, Lagerdeckel mit Antrieb rechts (x > 0).
-const INN = { z0: -38, z1: 38, y0: -93, y1: 46, r: 6 };      // Öffnung an der Trennfuge
+const INN = { z0: -38, z1: 38, y0: -89, y1: 46, r: 6 };      // Öffnung an der Trennfuge
 const FLG = { z0: -56, z1: 56, y0: -98, y1: 58, r: 10 };     // Flansch
 const W_OUT = 46, W_IN = 38;                                  // Gehäusebreite außen/innen (halbe)
 export const SCREW_POS = [[50, -50], [50, 50], [-45, 50], [-88, 50], [-88, -50], [-45, -50]].map(([y, z]) => ({ y, z }));
@@ -272,19 +298,18 @@ export function buildGearbox() {
     g.add(prof(side, W_IN, W_OUT, paint), prof(side, -W_OUT, -W_IN, paint));
     // Decke (schräg), Boden, linke Wand
     g.add(prof([[-118, 31], [-108, 41.8], [-8.5, topY(-8.5)], [-8.5, topY(-8.5) - 7], [-110, 34]], -W_IN - 0.5, W_IN + 0.5, paint));
-    g.add(prof([[-118, -95], [-8.5, -95], [-8.5, -87.5], [-110, -87.5], [-110, -87]], -W_IN - 0.5, W_IN + 0.5, paint));
+    g.add(prof([[-118, -95], [-8.5, -95], [-8.5, -87.5], [-118, -87.5]], -W_IN - 0.5, W_IN + 0.5, paint));
     // schräger Kammerboden (Ölsumpf an der Trennfuge) mit Kernaussparung darunter
-    g.add(prof([[-62, -63], [-8.5, floorY(-8.5)], [-8.5, floorY(-8.5) - 7], [-62, -70]], -W_IN - 0.5, W_IN + 0.5, paint));
-    g.add(prof([[-30, floorY(-30) - 6], [-8.5, floorY(-8.5) - 6], [-8.5, -87.5], [-30, -87.5]], -W_IN - 0.5, W_IN + 0.5, paint));
+    g.add(prof([[-62, -63], [-8.5, floorY(-8.5)], [-8.5, -88], [-62, -88]], -W_IN - 0.5, W_IN + 0.5, paint));
     g.add(prof([[-110, -66], [-77, -66], [-77, -58], [-110, -58]], -W_IN - 0.5, W_IN + 0.5, paint)); // Rippe zwischen den Kernaussparungen
-    const lw = new THREE.Shape(); roundRect(lw, -W_IN - 0.5, -87.5, W_IN + 0.5, 34, 3); lw.holes.push(circlePath(0, 0, 26));
+    const lw = new THREE.Shape(); roundRect(lw, -W_IN - 0.5, -95, W_IN + 0.5, 34, 3); lw.holes.push(circlePath(0, 0, 26));
     g.add(slab(lw, -118, -110, paint));
     // Lagerwand W1 (Abtriebslager rechts + Ritzelwellenlager links), unten in den schrägen Boden übergehend
     const w1 = new THREE.Shape(); roundRect(w1, -W_IN - 0.5, -70, W_IN + 0.5, 36, 2); w1.holes.push(circlePath(0, 0, 26)); w1.holes.push(circlePath(0, -45, 20));
     g.add(slab(w1, -78, -62, paint));
     // Lagernabe W2 für das Ritzelwellenlager an der Trennfuge (Rippe vom Boden)
-    g.add(lathe([[20, -35], [25, -35], [25, -23], [20, -23], [20, -35]], paint, 64).translateY(-45));
-    g.add(prof([[-35, -67], [-23, -67], [-23, floorY(-23) - 2], [-35, floorY(-35) - 2]], -5, 5, paint));
+    g.add(lathe([[20, -37], [25.5, -37], [25.5, -21], [20, -21], [20, -37]], paint, 64).translateY(-45));
+    g.add(prof([[-36, -68], [-22, -68], [-22, floorY(-22) - 2], [-36, floorY(-36) - 2]], -5, 5, paint));
     // Lagerrohr der Abtriebswelle (zwischen linker Wand und W1) und Dichtungsbuckel außen
     g.add(tube(26, 33, -110, -78, paint));
     g.add(lathe([[21, -125.6], [31, -125.6], [33, -123], [33, -118], [26, -118], [26, -119.6], [21, -119.6], [21, -125.6]], paint, 64));
@@ -293,11 +318,18 @@ export function buildGearbox() {
     for (const p of [...SCREW_POS, ...PIN_POS]) fl.holes.push(circlePath(p.z, p.y, 3.2));
     g.add(slab(fl, -9, 0, mach));
     // Füße (Fußleisten links und rechts, Mitte freigestellt)
-    g.add(prof([[-127, -105], [-96, -105], [-96, -99], [-32, -99], [-32, -105], [-8.5, -105], [-8.5, -94.6], [-127, -94.6]], -66, 66, paint));
-    for (const z of [-54, 54]) for (const x of [-114, -20]) { const h = new THREE.CylinderGeometry(4.5, 4.5, 10.5, 20); h.translate(x, -100, z); g.add(new THREE.Mesh(h, new THREE.MeshStandardMaterial({ color: 0x111317 }))); }
+    g.add(prof([[-118, -105], [-96, -105], [-96, -99], [-32, -99], [-32, -105], [-8.5, -105], [-8.5, -94.6], [-118, -94.6]], -66, 66, paint));
+    for (const z of [-54, 54]) for (const x of [-108, -20]) { const h = new THREE.CylinderGeometry(4.5, 4.5, 10.5, 20); h.translate(x, -100, z); g.add(new THREE.Mesh(h, new THREE.MeshStandardMaterial({ color: 0x111317 }))); }
     // Auge für die Ölablassschraube (vorne) und für die Einfüllschraube (oben an der Trennfuge)
-    const eye = new THREE.CylinderGeometry(11, 11, 1, 32); eye.rotateX(Math.PI / 2); eye.translate(-26, -84, W_OUT + 0.5); g.add(new THREE.Mesh(eye, mach));
-    const top = new THREE.CylinderGeometry(13, 14, 7, 32); top.translate(-12, topY(-12) + 2.5, 0); g.add(new THREE.Mesh(top, mach));
+    // Ölablass-Auge vorne: Ring mit Gewindebohrung M12 × 1,5
+    const eye = toZ(lathe([[6, 0], [11, 0], [11, 3], [6, 3], [6, 0]], mach, 40)); eye.position.set(-26, -84, W_OUT); g.add(eye);
+    const tb1 = toZ(threadBore(6, 0, 3)); tb1.position.set(-26, -84, W_OUT); g.add(tb1);
+    const d1 = new THREE.Mesh(new THREE.CircleGeometry(6, 24), DARK); d1.position.set(-26, -84, W_OUT + 0.05); g.add(d1);
+    // Einfüll-Auge oben: Ring mit Gewindebohrung M16 × 1,5
+    const yb = topY(-12) - 1;
+    const boss = toY(lathe([[8, 0], [14, 0], [13.5, 7], [8, 7], [8, 0]], mach, 40)); boss.position.set(-12, yb, 0); g.add(boss);
+    const tb2 = toY(threadBore(8, 0, 7)); tb2.position.set(-12, yb, 0); g.add(tb2);
+    const d2 = new THREE.Mesh(new THREE.CircleGeometry(8, 24), DARK); d2.rotation.x = -Math.PI / 2; d2.position.set(-12, yb + 0.3, 0); g.add(d2);
     return { paint, mach };
   }, { clip: true });
 
@@ -305,14 +337,16 @@ export function buildGearbox() {
   const extras = new THREE.Group(); root.add(extras);
   const sight = new THREE.Group(); extras.add(sight);
   const SX = -52, SZ = W_OUT;
-  { const ring = new THREE.CylinderGeometry(11, 11, 3, 32); ring.rotateX(Math.PI / 2); ring.translate(SX, -70, SZ + 1.5); sight.add(new THREE.Mesh(ring, m('machined')));
-    const gl = new THREE.CylinderGeometry(8, 8, 3.4, 32); gl.rotateX(Math.PI / 2); gl.translate(SX, -70, SZ + 1.6); sight.add(new THREE.Mesh(gl, m('glass')));
-    for (const y of [-66, -74]) { const l = new THREE.BoxGeometry(10, 0.6, 0.3); l.translate(SX, y, SZ + 3.4); sight.add(new THREE.Mesh(l, new THREE.MeshBasicMaterial({ color: 0xff4444 }))); }
+  { const ring = toZ(lathe([[8, 0], [11, 0], [11, 3.5], [8, 3.5], [8, 0]], m('machined'), 48)); ring.position.set(SX, -70, SZ); sight.add(ring);
+    const back = new THREE.Mesh(new THREE.CircleGeometry(8, 32), new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.6 })); back.position.set(SX, -70, SZ + 0.3); sight.add(back);
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(8, 32), m('glass')); gl.position.set(SX, -70, SZ + 3.2); gl.renderOrder = 3; sight.add(gl);
+    for (const y of [-66, -74]) { const l = new THREE.BoxGeometry(14, 0.6, 0.3); l.translate(SX, y, SZ + 3.4); sight.add(new THREE.Mesh(l, new THREE.MeshBasicMaterial({ color: 0xff4444 }))); }
     sight.userData.sight = true; }
   const plate = new THREE.Mesh(new THREE.BoxGeometry(36, 20, 0.8), [m('plate'), m('plate'), m('plate'), m('plate'), new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.5, metalness: 0.3 }), m('plate')]);
   plate.position.set(-84, 12, W_OUT + 0.5); extras.add(plate);
   plate.userData.plate = true;
-  const sightLevel = new THREE.Mesh(new THREE.BoxGeometry(13, 1, 0.6), m('oil'));
+  const sightLevel = new THREE.Mesh(new THREE.BoxGeometry(16, 1, 0.4), new THREE.MeshStandardMaterial({ color: 0xc9862a, roughness: 0.25 }));
+  const sightOld = new THREE.MeshStandardMaterial({ color: 0x3a2810, roughness: 0.25 }), sightNew = sightLevel.material;
   sightLevel.userData.sightOil = true; extras.add(sightLevel);
 
   // ---------------- Pos. 23 Flachdichtung (x 0..0,6)
@@ -354,7 +388,7 @@ export function buildGearbox() {
   add(20, null, (g) => { const k = M(); g.add(bearing(20, 47, 14, 10, k, true)); return { mats: k }; });
   add(10, 'A', (g) => { g.add(tube(10, 14, 17, 48, m('steel'))); });
   add(19, null, (g) => { const k = M(); g.add(bearing(20, 47, 14, 55, k, true)); return { mats: k }; });
-  add(15, null, (g) => { g.add(circlip(62.2, 23.5, 26, 1.75, m('blackOx'), true)); });
+  add(15, null, (g) => { g.add(circlip(62.3, 21.5, 25, 1.75, m('blackOx'), true)); });
   add(22, 'A', (g) => { const k = M(); g.add(rwdr(20, 35, 7, 64.5, -1, { ...k, rubber: m('rubber') })); });
   // Pos. 26 Passfeder Kupplung (Welle Ø16, t1 = 3)
   add(26, 'A', (g) => { g.add(keyMesh(5, 5, 25, 119, 5, m('steel'))); });
@@ -375,7 +409,7 @@ export function buildGearbox() {
     const spm = new THREE.Mesh(sg, sp); g.add(spm);
     return { spider: spm };
   });
-  add(37, 'A', (g) => { const c = new THREE.CylinderGeometry(3, 3, 8, 16); c.translate(MX(-135), 16, 0); g.add(new THREE.Mesh(c, m('blackOx'))); });
+  add(37, 'A', (g) => { g.add(setScrew(6, 8, MX(-135), 20, m('blackOx'))); });
 
   // ---------------- Ritzelwelle (Achse B)
   add(4, 'B', (g) => {
@@ -388,24 +422,26 @@ export function buildGearbox() {
   add(7, 'B', (g) => { g.add(gear({ m: GEAR.m1, z: GEAR.z2, x0: -14, x1: -2, bore: 17, key: { b: 5, t2: 2.3 }, phase: Math.PI / 2 + Math.PI / GEAR.z2, mat: m('gear') }).translateY(-45)); });
   add(25, 'B', (g) => { g.add(keyMesh(5, 5, 10, -13, 5.5, m('steel')).translateY(-45)); });
   add(16, 'B', (g) => { g.add(circlip(-1.6, 8, 10.6, 1, m('blackOx')).translateY(-45)); });
-  add(18, 'B', (g) => { g.add(circlip(-21.6, 8, 10.6, 1, m('blackOx')).translateY(-45)); });
-  add(14, null, (g) => { const k = M(); const b = bearing(17, 40, 12, -29, k, false); b.position.y = -45; g.add(b); return { mats: k }; });
+  add(18, null, (g) => { g.add(circlip(-23.8, 18.4, 21.6, 1.75, m('blackOx'), true).translateY(-45)); });
+  add(14, null, (g) => { const k = M(); const b = bearing(17, 40, 12, -30, k, false); b.position.y = -45; g.add(b); return { mats: k }; });
   add(13, null, (g) => { const k = M(); const b = bearing(17, 40, 12, -68, k, false); b.position.y = -45; g.add(b); return { mats: k }; });
 
   // ---------------- Abtriebswelle (Achse A, links)
   add(3, 'A', (g) => {
     const st = m('steel');
-    g.add(lathe([[0, -193], [14.5, -193], [15, -192.5], [15, -119.6], [12.5, -119.6], [12.5, -42.5], [12, -42], [0, -42]], st));
+    g.add(lathe([[0, -193], [14.5, -193], [15, -192.5], [15, -119.6], [12.5, -119.6], [12.5, -45.6], [12, -45.6], [12, -44.2], [12.5, -44.2], [12.5, -38.5], [12, -38], [0, -38]], st));
     const dm = new THREE.Mesh(new THREE.CircleGeometry(3.5, 20), new THREE.MeshStandardMaterial({ color: 0x111111 })); dm.rotation.y = -Math.PI / 2; dm.position.set(-193.1, 0, 0); g.add(dm);
-    g.add(keyMesh(7.6, 4.03, 13.6, -58.8, 8.5, m('slot'))); // Passfedernut für Pos. 27
+    g.add(keyMesh(7.6, 4.03, 13.6, -60.3, 8.5, m('slot'))); // Passfedernut für Pos. 27
+    const dm2 = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), DARK); dm2.rotation.y = Math.PI / 2; dm2.position.set(-37.9, 0, 0); g.add(dm2); // Zentrierbohrung DM6
   });
-  add(8, 'A', (g) => { g.add(gear({ m: GEAR.mn2, z: GEAR.z4, beta: GEAR.beta, hand: -1, x0: -60, x1: -44, bore: 25, key: { b: 8, t2: 3.3 }, phase: -Math.PI / 2 + Math.PI / GEAR.z4, mat: m('gear') })); });
-  add(27, 'A', (g) => { g.add(keyMesh(8, 7, 14, -59, 8.5, m('steel'))); });
+  add(8, 'A', (g) => { g.add(gear({ m: GEAR.mn2, z: GEAR.z4, beta: GEAR.beta, hand: -1, x0: -61.5, x1: -45.5, bore: 25, key: { b: 8, t2: 3.3 }, phase: -Math.PI / 2 + Math.PI / GEAR.z4, mat: m('gear') })); });
+  add(27, 'A', (g) => { g.add(keyMesh(8, 7, 14, -60.5, 8.5, m('steel'))); });
+  add(39, 'A', (g) => { g.add(circlip(-45.5, 12, 14.8, 1.2, m('blackOx'))); });
   add(12, null, (g) => { const k = M(); g.add(bearing(25, 52, 15, -69.5, k, false)); return { mats: k }; });
-  add(9, 'A', (g) => { g.add(tube(12.6, 16, -102, -77, m('steel'))); });
-  add(11, null, (g) => { const k = M(); g.add(bearing(25, 52, 15, -109.5, k, true)); return { mats: k }; });
-  add(24, null, (g) => { g.add(tube(21, 26, -117.6, -117, m('spring'))); });
-  add(17, null, (g) => { g.add(circlip(-119.6, 23.5, 27.5, 2, m('blackOx'), true)); });
+  add(9, 'A', (g) => { g.add(tube(12.6, 16, -104.4, -77, m('steel'))); });
+  add(11, null, (g) => { const k = M(); g.add(bearing(25, 52, 15, -112, k, true)); return { mats: k }; });
+  add(24, 'A', (g) => { g.add(tube(12.6, 17.5, -62, -61.6, m('spring'))); });
+  add(17, null, (g) => { g.add(circlip(-104.4, 23.5, 27.5, 2, m('blackOx'), true)); });
   add(21, 'A', (g) => { const k = M(); g.add(rwdr(30, 42, 7, -126.6, 1, { ...k, rubber: m('rubber') })); });
   // Riemenscheibe + Spannelement (links)
   add(35, 'A', (g) => {
@@ -431,16 +467,16 @@ export function buildGearbox() {
   // Ölablass vorne unten (Achse Z)
   add(32, null, (g) => {
     const z = m('zinc');
-    const h = new THREE.CylinderGeometry(17 / 2 / Math.cos(Math.PI / 6), 17 / 2 / Math.cos(Math.PI / 6), 6, 6); h.rotateX(Math.PI / 2); h.translate(-26, -84, W_OUT + 6.4); g.add(new THREE.Mesh(h, z));
-    const fl = new THREE.CylinderGeometry(9, 9, 1.2, 24); fl.rotateX(Math.PI / 2); fl.translate(-26, -84, W_OUT + 2.8); g.add(new THREE.Mesh(fl, z));
-    const sh = new THREE.CylinderGeometry(6, 6, 7.6, 20); sh.rotateX(Math.PI / 2); sh.translate(-26, -84, W_OUT - 2); g.add(new THREE.Mesh(sh, z));
+    const h = new THREE.CylinderGeometry(17 / 2 / Math.cos(Math.PI / 6), 17 / 2 / Math.cos(Math.PI / 6), 6, 6); h.rotateX(Math.PI / 2); h.translate(-26, -84, W_OUT + 8); g.add(new THREE.Mesh(h, z));
+    const fl = new THREE.CylinderGeometry(9, 9, 1.2, 24); fl.rotateX(Math.PI / 2); fl.translate(-26, -84, W_OUT + 4.4); g.add(new THREE.Mesh(fl, z));
+    const sh = new THREE.CylinderGeometry(5.4, 5.4, 6, 20); sh.rotateX(Math.PI / 2); sh.translate(-26, -84, W_OUT + 1); g.add(new THREE.Mesh(sh, z));
   });
-  add(33, null, (g) => { const r = new THREE.Mesh(new THREE.TorusGeometry(7, 1, 8, 32), m('copper')); r.scale.set(1, 1, 0.7); r.position.set(-26, -84, W_OUT + 1.4); g.add(r); });
+  add(33, null, (g) => { const r = new THREE.Mesh(new THREE.TorusGeometry(7, 1, 8, 32), m('copper')); r.scale.set(1, 1, 0.7); r.position.set(-26, -84, W_OUT + 3.4); g.add(r); });
   add(38, null, (g) => {
-    const z = m('zinc'), y0 = topY(-12) + 3.8;
-    const h = new THREE.CylinderGeometry(11, 11, 8, 6); h.translate(-12, y0 + 4, 0); g.add(new THREE.Mesh(h, z));
-    const cap = new THREE.CylinderGeometry(5, 6, 5, 16); cap.translate(-12, y0 + 10.5, 0); g.add(new THREE.Mesh(cap, m('rubber')));
-    const sh = new THREE.CylinderGeometry(8, 8, 12, 20); sh.translate(-12, y0 - 6, 0); g.add(new THREE.Mesh(sh, z));
+    const z = m('zinc'), y0 = topY(-12) + 6;
+    const h = new THREE.CylinderGeometry(11, 11, 7, 6); h.translate(-12, y0 + 3.5, 0); g.add(new THREE.Mesh(h, z));
+    const cap = new THREE.CylinderGeometry(5, 6, 5, 16); cap.translate(-12, y0 + 9.5, 0); g.add(new THREE.Mesh(cap, m('rubber')));
+    const sh = new THREE.CylinderGeometry(7.3, 7.3, 7, 20); sh.translate(-12, y0 - 3.5, 0); g.add(new THREE.Mesh(sh, z));
   });
 
   // ---------------- Öl im Sumpf (Querschnitt folgt dem schrägen Kammerboden)
@@ -458,8 +494,8 @@ export function buildGearbox() {
     oil.geometry = new THREE.ExtrudeGeometry(sh, { depth: 2 * W_IN - 1, bevelEnabled: false }); oil.geometry.translate(0, 0, -W_IN + 0.5);
     // Schauglas (y −78 … −62): sichtbarer Ölanteil
     const topL = Math.max(-78, Math.min(-62, lvl)), hh = topL + 78;
-    sightLevel.visible = hh > 0.3; sightLevel.material = oil.material;
-    sightLevel.scale.set(1, Math.max(0.01, hh), 1); sightLevel.position.set(SX, -78 + hh / 2, SZ + 2.6);
+    sightLevel.visible = hh > 0.3; sightLevel.material = old ? sightOld : sightNew;
+    sightLevel.scale.set(1, Math.max(0.01, hh), 1); sightLevel.position.set(SX, -78 + hh / 2, SZ + 1.2);
   };
   setOil(0.35);
 
@@ -476,6 +512,14 @@ export function buildGearbox() {
     motor.traverse(o => { if (o.isMesh) { o.userData.motor = true; o.castShadow = true; } });
   }
   const motorSpin = motor;
+
+  // Ölstrahl beim Ablassen und Warnaufsteller für den Ölfleck
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, 1, 10), m('oilOld')); stream.visible = false; stream.userData.noPick = true; root.add(stream);
+  const warn = new THREE.Group(); root.add(warn); warn.visible = false;
+  { const y = new THREE.MeshStandardMaterial({ color: 0xf5c400, roughness: 0.6 });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(14, 40, 4), y); cone.position.set(40, BENCH_Y + 20, 150); warn.add(cone);
+    const band = new THREE.Mesh(new THREE.ConeGeometry(9.5, 10, 4), new THREE.MeshStandardMaterial({ color: 0x111111 })); band.position.set(40, BENCH_Y + 22, 150); band.scale.set(1.06, 1, 1.06); warn.add(band);
+    warn.traverse(o => o.userData.noPick = true); }
 
   // ---------------- Werkbank
   const bench = new THREE.Group(); bench.name = 'bench'; root.add(bench);
@@ -508,7 +552,7 @@ export function buildGearbox() {
     e.meshes.forEach(ms => { ms.geometry.computeBoundingBox(); const bb = ms.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, ms.matrixWorld)); b.union(bb); });
     e.box = b; e.center = b.getCenter(new THREE.Vector3()); e.size = b.getSize(new THREE.Vector3());
   }
-  return { root, parts, extras, sight, plate, oil, setOil, motor, bench, puddles, tray, motorSpin };
+  return { root, parts, extras, sight, plate, oil, setOil, motor, bench, puddles, tray, motorSpin, stream, warn, DRAIN: new THREE.Vector3(-26, -84, W_OUT + 6) };
 }
 
 function plateTexture() {

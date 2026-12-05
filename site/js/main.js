@@ -144,7 +144,7 @@ function explodeVec(e) {
   if (p.fixed) return new THREE.Vector3();
   const v = new THREE.Vector3();
   const deckel = [2, 5, 6, 10, 15, 19, 20, 22, 26, 30, 34, 37, 28, 29, 31, 23].includes(e.pos);
-  const ab = [3, 8, 9, 11, 12, 17, 21, 24, 27, 35, 36].includes(e.pos);
+  const ab = [3, 8, 9, 11, 12, 17, 21, 24, 27, 35, 36, 39].includes(e.pos);
   const rz = [4, 7, 13, 14, 16, 18, 25].includes(e.pos);
   if (deckel) v.x = 120 + Math.max(0, c.x) * 0.9;
   else if (ab) v.x = -40 + Math.min(0, c.x + 30) * 1.0;
@@ -201,8 +201,7 @@ function applyView() {
   }
   stencilMeshes.forEach(c => c.visible = view.section && W.inPlace(c.userData.capPos)); capPlane.visible = view.section;
   G.extras.visible = !view.section;
-  G.oil.visible = W.oil.l > 0.005 && (view.section || view.xray);
-  G.oil.material.clippingPlanes = view.section ? [cutPlane] : null; G.oil.material.needsUpdate = true;
+  G.oil.visible = false; // Ölstand wird nur im Schauglas und in der Anzeige gezeigt
   G.motor.visible = view.motor;
   document.querySelectorAll('[data-toggle]').forEach(b => b.classList.toggle('active', b.dataset.toggle === 'side' ? $('#side').classList.contains('open') : b.dataset.toggle === 'explode' ? view.explode > 0 : !!view[b.dataset.toggle]));
   $('#explode-slider').hidden = !(view.explode > 0);
@@ -236,7 +235,7 @@ for (const e of G.parts.values()) {
 
 // ================================================================ Drehen (Probelauf)
 const ang = { A: 0, B: 0, C: 0, M: 0 };
-const GRP = { A: [5, 6, 30, 34, 26, 37, 10], B: [4, 7, 25, 16, 18], C: [3, 8, 27, 9, 36, 35] };
+const GRP = { A: [5, 6, 30, 34, 26, 37, 10], B: [4, 7, 25, 16], C: [3, 8, 27, 9, 24, 39, 36, 35] };
 function spinChain() {
   const ip = (p) => W.inPlace(p), d = (p) => W.ps[p].defect?.kind;
   const a = ip(34) && ip(26) && ip(5);
@@ -294,7 +293,7 @@ function onPick(h) {
   if (!h) { if (!flowQuiz) deselect(); return; }
   const o = h.object;
   if (o.userData.plate) { openPlate(); return; }
-  if (o.userData.puddle) { if (tool === 'bindemittel') { W.cleanSpill(); o.visible = false; refreshAll(); } else toast('Öl auf der Werkbank! Werkzeug „🧂 Ölbindemittel“ wählen und hier klicken.', 'warn'); return; }
+  if (o.userData.puddle) { if (W.flags.spill) { const st = W.flags.spillStep || 0; W.spillStep(st + 1, tool); refreshAll(false); } else toast('Hier tropft Öl – Ursache suchen (Dichtung?).', 'warn'); return; }
   if (o.userData.sight || o.parent?.userData.sight) { inspectAction(1, { sight: true }); return; }
   const pos = o.userData.pos; if (!pos) return;
   if (flowQuiz) { flowQuizClick(pos); return; }
@@ -302,7 +301,7 @@ function onPick(h) {
   const t = TOOL[tool];
   if (t && t.kind === 'check') inspectAction(pos, { hit: h.point });
   else if (tool === 'reiniger' && !W.inPlace(pos)) cleanAction(pos);
-  else if (tool === 'bindemittel') { if (W.flags.spill) { W.cleanSpill(); refreshAll(); } }
+  else if (tool === 'bindemittel') { if (W.flags.spill) { W.spillStep(2, tool); refreshAll(false); } }
 }
 function quickAction(pos) {
   if (TOOL[tool].kind === 'check') return inspectAction(pos);
@@ -314,8 +313,10 @@ function quickAction(pos) {
 // ================================================================ Aktionen
 function doRemove(pos) {
   if (flowRun || flowQuiz) stopFlow();
+  const hadOil = pos === 32 && W.oil.l > 0.01;
   if (W.remove(pos, tool)) {
     taskEvent('remove', { pos, tool });
+    if (hadOil) startStream();
     if (pos === 2 && !view.section && !view.xray) toast('Deckel ist ab. Tipp: ✂ Schnitt oder 👻 Röntgen zeigt das Innere.', 'info');
   }
   refreshAll();
@@ -440,7 +441,14 @@ function renderWorkPanel() {
   $('#btn-probe').classList.toggle('running', run);
   const pct = Math.max(0, Math.min(100, o.l / 0.7 * 100));
   $('#oil-box').innerHTML = `<div class="oil-gauge"><i style="height:${pct}%" class="${o.old ? 'old' : ''}"></i><span class="mx" style="bottom:${0.39 / 0.7 * 100}%">MAX</span><span class="mn" style="bottom:${0.31 / 0.7 * 100}%">MIN</span></div>
-    <div><b>${o.l < 0.005 ? 'leer' : 'Ölstand im Schauglas: ' + (o.l > 0.42 ? 'über MAX' : o.l < 0.29 ? 'unter MIN' : 'zwischen MIN und MAX')}</b><small>Prüfen: Werkzeug 👁 und Schauglas oder Gehäuse anklicken.${f.spill ? '<br><span class="bad">⚠ Öl verschüttet – mit Bindemittel aufnehmen!</span>' : ''}</small></div>`;
+    <div><b>${o.l < 0.005 ? 'leer' : 'Ölstand im Schauglas: ' + (o.l > 0.42 ? 'über MAX' : o.l < 0.29 ? 'unter MIN' : 'zwischen MIN und MAX')}</b><small>Prüfen: Werkzeug 👁 und Schauglas oder Gehäuse anklicken.</small></div>`;
+  const sst = f.spillStep || 0;
+  $('#spill-box').hidden = !f.spill;
+  if (f.spill) $('#spill-box').innerHTML = `<b class="bad">🛢 Öl ausgelaufen – Ölfleck beseitigen</b>
+    <button class="ws-tog ${sst >= 1 ? 'done' : ''}" data-spill="1" ${sst >= 1 ? 'disabled' : ''}>⚠ 1. Bereich absichern</button>
+    <button class="ws-tog ${sst >= 2 ? 'done' : ''}" data-spill="2" ${sst !== 1 ? 'disabled' : ''}>🧂 2. Mit Bindemittel aufnehmen</button>
+    <button class="ws-tog" data-spill="3" ${sst !== 2 ? 'disabled' : ''}>🗑 3. Fachgerecht entsorgen</button>
+    <small>Tipp: Werkzeug 🧂 wählen und den Fleck anklicken geht auch.</small>`;
   const miss = W.missing().filter(p => !P[p].optional);
   const ws = W.wearStatus();
   $('#ws-state').innerHTML = `<div>${miss.length ? `🔧 <b>${PARTS.length - 1 - miss.length}</b> von ${PARTS.length - 1} Positionen an ihrem Platz` : '✅ Getriebe vollständig montiert'}</div>
@@ -454,6 +462,7 @@ $('#btn-lock').onclick = () => {
   else { W.setFlag('lock', true); taskEvent('lock'); toast('🔒 Hauptschalter aus, mit Vorhängeschloss gesichert, Warnschild angebracht. Stillstand geprüft.', 'info'); }
   refreshAll(false);
 };
+$('#spill-box').onclick = (e) => { const b = e.target.closest('[data-spill]'); if (!b) return; const st = +b.dataset.spill; W.spillStep(st, st === 2 ? 'bindemittel' : tool); refreshAll(false); };
 $('#btn-wanne').onclick = () => { W.setFlag('wanne', !W.flags.wanne); refreshAll(false); };
 $('#btn-psa').onclick = () => { W.setFlag('psa', !W.flags.psa); refreshAll(false); };
 $('#btn-probe').onclick = () => toggleProbe();
@@ -870,13 +879,17 @@ function refreshAll(animate = true) {
   G.setOil(W.oil.l, W.oil.old);
   // Pfützen / Wanne
   const run = W.probe.running, ran = W.probe.runs > 0 || scenario?.startLeak;
-  G.puddles.spill.visible = W.flags.spill;
+  const sst = W.flags.spillStep || 0;
+  G.puddles.spill.visible = W.flags.spill; if (!streamAnim) G.puddles.spill.scale.setScalar(1);
+  G.puddles.spill.material = G.puddles.spill.userData.mat ||= G.puddles.spill.material.clone();
+  G.puddles.spill.material.color.set(sst >= 2 ? 0x9b8f78 : 0x1d1408); G.puddles.spill.material.opacity = sst >= 2 ? 0.95 : 0.85;
+  G.warn.visible = W.flags.spill && sst >= 1;
   G.puddles.rwdr.visible = W.leakAt(21) && ran && W.inPlace(21);
   G.puddles.rwdr2.visible = W.leakAt(22) && ran && W.inPlace(22);
   G.puddles.flange.visible = W.leakAt(23) && ran && W.inPlace(23) && W.inPlace(2);
   G.puddles.drain.visible = W.leakAt(33) && ran && W.inPlace(32);
   G.tray.visible = W.flags.wanne;
-  G.tray.traverse(o => { if (o.userData.trayOil) o.visible = W.flags.wanne && W.flags.drained; });
+  if (!streamAnim) G.tray.traverse(o => { if (o.userData.trayOil) { o.visible = W.flags.wanne && W.flags.drained; o.scale.setScalar(1); } });
   // Defekt-Optik
   const r6 = G.parts.get(6); r6.gearOk.visible = W.ps[6].defect?.kind !== 'broken'; r6.gearBroken.visible = !r6.gearOk.visible;
   const sp = G.parts.get(34).spider; sp.material.color.set(W.ps[34].defect?.kind === 'spider' ? 0x8a6a1c : 0xf2c014); sp.scale.setScalar(W.ps[34].defect?.kind === 'spider' ? 0.92 : 1);
@@ -946,9 +959,27 @@ $('#btn-ar').onclick = async () => {
   } catch (err) { toast('AR geht hier leider nicht: ' + err.message, 'warn'); }
 };
 
+// ================================================================ Ölstrahl beim Ablassen
+let streamAnim = null;
+function startStream() { streamAnim = { s: performance.now(), d: 2600, wanne: W.flags.wanne }; G.stream.visible = true; }
+function stepStream(now) {
+  if (!streamAnim) return;
+  const t = (now - streamAnim.s) / streamAnim.d;
+  if (t >= 1) { G.stream.visible = false; streamAnim = null; refreshAll(false); return; }
+  const a = G.DRAIN.clone(), b = streamAnim.wanne ? new THREE.Vector3(-26, BENCH_Y + 5, 104) : new THREE.Vector3(-26, BENCH_Y + 1.5, 95);
+  const thin = t > 0.75 ? 1 - (t - 0.75) / 0.25 * 0.7 : 1;
+  const mid = a.clone().lerp(b, 0.5), len = a.distanceTo(b);
+  G.stream.position.copy(mid); G.stream.scale.set(thin, len, thin);
+  G.stream.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize());
+  // Wanne bzw. Fleck füllt sich während des Ablassens
+  const k = Math.min(1, t * 1.4);
+  if (streamAnim.wanne) G.tray.traverse(o => { if (o.userData.trayOil) { o.visible = true; o.scale.set(Math.max(0.05, k), Math.max(0.05, k), Math.max(0.05, k)); } });
+  else { G.puddles.spill.visible = true; G.puddles.spill.scale.setScalar(Math.max(0.05, k)); }
+}
+
 // ================================================================ Hauptschleife
 function loop(now) {
-  stepFly(now); controls.update();
+  stepFly(now); controls.update(); stepStream(now);
   stepTweens(now); stepSpin(now); paintHighlights();
   renderer.render(scene, camera); labelRenderer.render(scene, camera);
 }
@@ -1017,6 +1048,6 @@ taskBoard.load(); window.__tasks = taskBoard;
 applyLocks();
 initMobile({ onDoubleTap: (e) => { const h = pick(e); if (h?.object.userData.pos) quickAction(h.object.userData.pos); } });
 initI18n();
-window.__gt = { W, G, view, select, startScenario, SCENARIOS, flyTo, camera, controls, refreshAll, toggleProbe, setTool: (t) => { tool = t; renderDock(); } };
+window.__gt = { W, G, view, select, startScenario, SCENARIOS, flyTo, camera, controls, refreshAll, toggleProbe, doRemove, setTool: (t) => { tool = t; renderDock(); } };
 // Offline-Betrieb (nur über https oder localhost)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });

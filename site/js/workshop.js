@@ -274,12 +274,25 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
     addPlan('dem', `Überschüssiges Öl ablassen (${fmtNum(liters)} l)`, ['ring'], flags.wanne ? 'in Auffangwanne' : 'ausgelaufen!');
     changed(); onChange('oil'); return true;
   }
-  function cleanSpill() {
-    if (!flags.spill) { toast('Hier ist nichts verschüttet.', 'info'); return; }
-    flags.spill = false; flags.spillCleaned = true;
-    onAct('Verschüttetes Öl mit Bindemittel aufgenommen');
-    toast('Öl mit Bindemittel aufgenommen und im gekennzeichneten Behälter gesammelt. ✓', 'info'); onChange('spill');
+  // Verschüttetes Öl: 1. absichern, 2. Bindemittel aufstreuen und aufnehmen, 3. fachgerecht entsorgen
+  function spillStep(step, tool) {
+    if (!flags.spill) { toast('Hier ist nichts verschüttet.', 'info'); return false; }
+    const cur = flags.spillStep || 0;
+    if (step === 1) { flags.spillStep = 1; addPlan('dem', 'Ölfleck absichern (Warnaufsteller, Rutschgefahr)', 'Warnaufsteller'); toast('⚠ Bereich abgesichert – Rutschgefahr gekennzeichnet.', 'info'); }
+    else if (step === 2) {
+      if (cur < 1) { err('Erst den Bereich absichern (Rutschgefahr!), dann aufnehmen.'); return false; }
+      if (tool !== 'bindemittel') { err('Öl nicht mit Lappen verschmieren – Ölbindemittel aufstreuen, einwirken lassen, aufkehren.'); return false; }
+      flags.spillStep = 2; addPlan('dem', 'Öl mit Ölbindemittel aufnehmen', 'Ölbindemittel, Handfeger, Schaufel', 'Schutzhandschuhe');
+      toast('🧂 Bindemittel aufgestreut und aufgekehrt.', 'info');
+    } else if (step === 3) {
+      if (cur < 2) { err('Erst das Öl mit Bindemittel aufnehmen.'); return false; }
+      flags.spill = false; flags.spillCleaned = true; flags.spillStep = 0;
+      addPlan('dem', 'Verschmutztes Bindemittel im gekennzeichneten Behälter entsorgen', 'Sammelbehälter „ölhaltige Betriebsmittel“', 'gefährlicher Abfall');
+      toast('🗑 Fachgerecht entsorgt: Bindemittel im gekennzeichneten Sammelbehälter. Absicherung entfernt. ✓', 'info');
+    }
+    onChange('spill'); return true;
   }
+  const cleanSpill = () => { const s = flags.spillStep || 0; return spillStep(s + 1, s === 1 ? 'bindemittel' : undefined); };
 
   // ---------------------------------------------------------------- Probelauf
   const allParts = () => PARTS.filter(p => !p.fixed && !p.optional);
@@ -326,7 +339,7 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
   function startProbe() {
     const miss = missing();
     if (miss.length) { err(`Probelauf nicht möglich – es fehlt: ${miss.map(short).join(', ')}`); return false; }
-    if (flags.spill) { err('Erst das verschüttete Öl mit Bindemittel aufnehmen (Rutschgefahr!).'); return false; }
+    if (flags.spill) { err('Erst den Ölfleck beseitigen: absichern, mit Bindemittel aufnehmen, fachgerecht entsorgen.'); return false; }
     probe.running = true; probe.runs++;
     const issues = evaluate();
     probe.issues = issues;
@@ -358,7 +371,7 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
 
   reset();
   return {
-    reset, isIn, inPlace, loosen36, tighten36, outAncestor, canRemove, canInstall, remove, install, clean, replace, inspect, fillOil, drainSome, cleanSpill,
+    reset, isIn, inPlace, loosen36, tighten36, spillStep, outAncestor, canRemove, canInstall, remove, install, clean, replace, inspect, fillOil, drainSome, cleanSpill,
     startProbe, stopProbe, probeOk, evaluate, leakAt, probeTemp, missing, setFlag, levelText,
     get ps() { return ps; }, get oil() { return oil; }, get flags() { return flags; }, get plan() { return plan; }, get errors() { return errors; }, get probe() { return probe; }, get mode() { return mode; },
     wearStatus() { const need = WEAR.filter(p => !P[p].optional); return { need, done: need.filter(p => ps[p].isNew) }; },

@@ -58,6 +58,7 @@ PARTS = [
 ('Rillenkugellager (Antrieb, außen)','Deep groove ball bearing (input, outer)','Кульковий підшипник (вхід, зовнішній)','Rulman (giriş, dış)'),
 ('Rillenkugellager (Antrieb, innen)','Deep groove ball bearing (input, inner)','Кульковий підшипник (вхід, внутрішній)','Rulman (giriş, iç)'),
 ('Sicherungsring für Bohrungen','Retaining ring for bores','Стопорне кільце для отворів','Delik segmanı'),('Sicherungsring für Wellen','Retaining ring for shafts','Стопорне кільце для валів','Mil segmanı'),
+('Sicherungsring für Wellen (Abtrieb)','Retaining ring for shafts (output)','Стопорне кільце для валів (вихідний вал)','Mil segmanı (çıkış)'),('⚠ 1. Bereich absichern','⚠ 1. Secure the area','⚠ 1. Огородити зону','⚠ 1. Alanı güvenceye al'),('🧂 2. Mit Bindemittel aufnehmen','🧂 2. Absorb with binder','🧂 2. Зібрати сорбентом','🧂 2. Emici ile topla'),('🗑 3. Fachgerecht entsorgen','🗑 3. Dispose of properly','🗑 3. Утилізувати належним чином','🗑 3. Usulüne uygun bertaraf et'),
 ('Radialwellendichtring (Abtrieb)','Radial shaft seal (output)','Манжета вала (вихід)','Mil keçesi (çıkış)'),('Radialwellendichtring (Antrieb)','Radial shaft seal (input)','Манжета вала (вхід)','Mil keçesi (giriş)'),
 ('Flachdichtung','Flat gasket','Плоска прокладка','Düz conta'),('Passscheibe','Shim washer','Регулювальна шайба','Ayar pulu'),
 ('Passfeder (Stirnrad 7)','Parallel key (gear 7)','Призматична шпонка (колесо 7)','Kama (dişli 7)'),('Passfeder (Kupplung)','Parallel key (coupling)','Призматична шпонка (муфта)','Kama (kaplin)'),

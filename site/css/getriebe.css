@@ -130,3 +130,8 @@ body.ui-phone #side { bottom: 64px; }
 }
 @media (max-width: 1350px) { body:not(.ui-narrow):not(.ui-phone) #areas { left: 340px; right: 92px; transform: none; max-width: none; justify-content: flex-start; } }
 .flange-svg .hood { fill: #4a6573; stroke: #94a3b8; stroke-width: 1.5; }
+.spill-box{display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:10px;border:1px solid #e0a040;border-radius:10px;background:rgba(224,160,64,.12)}
+.spill-box .ws-tog.done{opacity:.55;text-decoration:line-through}
+.spill-box small{opacity:.75}
+.spill-box[hidden]{display:none}
+.spill-box .ws-tog:disabled{opacity:.4;cursor:not-allowed}
