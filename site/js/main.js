@@ -67,6 +67,7 @@ const stMat = (side, op) => new THREE.MeshBasicMaterial({ depthWrite: false, dep
   side, clippingPlanes: [cutPlane], stencilFail: op, stencilZFail: op, stencilZPass: op });
 const stBack = stMat(THREE.BackSide, THREE.IncrementWrapStencilOp), stFront = stMat(THREE.FrontSide, THREE.DecrementWrapStencilOp);
 for (const pos of CAP_PARTS) for (const m of G.parts.get(pos).meshes) {
+  if (m.material.side === THREE.DoubleSide || m.geometry.type === 'CircleGeometry') continue; // offene Flächen (Gewinde, Abdeckscheiben) nicht für die Schnittfläche zählen
   for (const mt of [stBack, stFront]) {
     const sm = new THREE.Mesh(m.geometry, mt); sm.renderOrder = 1; sm.visible = false; sm.userData.noPick = true; sm.userData.cap = true; sm.userData.capPos = pos;
     m.add(sm); stencilMeshes.push(sm);
@@ -140,7 +141,9 @@ function partTarget(e) {
   if (p.support && !W.isIn(p.support)) e.tgtP.y -= pos === 8 || pos === 27 ? 4 : 2; // liegt lose
   if (view.explode > 0 && !p.fixed) e.tgtP.add(explodeVec(e).multiplyScalar(view.explode));
 }
+const KEY_HOST = { 25: 4, 26: 5, 27: 3 }; // Passfedern schweben über der Nut ihrer Welle
 function explodeVec(e) {
+  if (KEY_HOST[e.pos]) { const v = explodeVec(G.parts.get(KEY_HOST[e.pos])); v.y += 40; return v; }
   const c = e.center, p = P[e.pos];
   if (p.fixed) return new THREE.Vector3();
   const v = new THREE.Vector3();
@@ -152,7 +155,9 @@ function explodeVec(e) {
   else if (rz) { v.x = 40 + (c.x + 30) * 1.1; v.y = 95; v.z = 110; } // nach vorne oben in die Luft
   else v.x = c.x * 0.5;
   if ([28, 29].includes(e.pos)) v.x += 60;
-  if ([25, 26, 27, 30, 37].includes(e.pos)) v.y += 40;
+  if ([30, 37].includes(e.pos)) v.y += 40;
+  if (e.pos === 16) v.x += 30;                     // Sicherungsring vor das Stirnrad 7, damit Bohrung und Nut sichtbar sind
+  if (e.pos === 2) { v.x = 140; v.z = -190; }      // Lagerdeckel nach hinten: Antriebswelle liegt frei
   if ([32, 33].includes(e.pos)) { v.x = 0; v.y = 30; v.z = e.pos === 33 ? 30 : 45; }
   if (e.pos === 38) v.y = 50;
   if (e.pos === 23) v.x = 60;
@@ -212,12 +217,12 @@ function applyView() {
     if (d.textContent !== want) d.textContent = want;
     d.classList.toggle('named', view.names);
     // Namen: im zusammengebauten Zustand nur außen sichtbare Teile beschriften (sonst überlagern sich die Schilder)
-    const inner = view.names && !(view.explode > 0 || view.section || view.xray) && W.inPlace(e.pos) && !OUTER_PARTS.includes(e.pos);
+    const inner = (view.names || view.labels) && !(view.explode > 0 || view.section || view.xray) && W.inPlace(e.pos) && !OUTER_PARTS.includes(e.pos);
     e.label.visible = !inner;
   }
 }
 // Hervorhebung
-const HL = { sel: new THREE.Color(0x38bdf8), hover: new THREE.Color(0x7dd3fc), flow: new THREE.Color(0xf59e0b), ok: new THREE.Color(0x22c55e), bad: new THREE.Color(0xef4444) };
+const HL = { sel: new THREE.Color(0x38bdf8), hover: new THREE.Color(0x7dd3fc), flow: new THREE.Color(0xfacc15), ok: new THREE.Color(0x22c55e), bad: new THREE.Color(0xef4444) };
 const glow = new Map(); // pos → {color, k}
 function setGlow(pos, color, k = 0.45) { if (color) glow.set(pos, { color, k }); else glow.delete(pos); }
 // Leucht-Überzug für den Kraftfluss: durch alle anderen Bauteile hindurch sichtbar
@@ -238,7 +243,7 @@ function paintHighlights() {
     if (fg || e.overlay) {
       const ov = glowOverlay(e), on = !!fg && W.inPlace(e.pos);
       ov.meshes.forEach(o => o.visible = on);
-      if (on) { const cur = fg.k >= 0.5; ov.mat.color.copy(fg.color); ov.mat.opacity = cur ? 0.35 + 0.4 * pulse : 0.2; }
+      if (on) { const cur = fg.k >= 0.5; ov.mat.color.copy(fg.color); ov.mat.opacity = cur ? 0.35 + 0.4 * pulse : 0.3; }
     }
     let c = null, k = 0;
     if (glow.has(e.pos)) ({ color: c, k } = glow.get(e.pos));
@@ -697,7 +702,7 @@ function showFlowStep() {
   const f = FLOW[flowRun.i];
   glow.clear();
   FLOW.slice(0, flowRun.i).forEach(x => setGlow(x.pos, HL.flow, 0.12));
-  setGlow(f.pos, HL.flow, 0.7);
+  setGlow(f.pos, HL.bad, 0.7); // aktuelles Bauteil rot, bereits durchlaufene bleiben gelb
   $('#seq-count').textContent = `${flowRun.i + 1} / ${FLOW.length}`;
   $('#seq-bar').style.width = ((flowRun.i + 1) / FLOW.length * 100) + '%';
   $('#seq-title').textContent = `${P[f.pos].name} (Pos. ${f.pos})`;
@@ -920,7 +925,6 @@ function refreshAll(animate = true) {
   if (!streamAnim) G.tray.traverse(o => { if (o.userData.trayOil) { o.visible = W.flags.wanne && W.flags.drained; o.scale.setScalar(1); } });
   // Defekt-Optik
   const r6 = G.parts.get(6); r6.gearOk.visible = W.ps[6].defect?.kind !== 'broken'; r6.gearBroken.visible = !r6.gearOk.visible;
-  G.parts.get(34).holeDisk.visible = !W.inPlace(37); // Gewindebohrung sichtbar, wenn der Gewindestift raus ist
   const sp = G.parts.get(34).spider; const spBad = W.ps[34].defect?.kind === 'spider'; sp.material.color.set(spBad ? 0x6e5a4a : 0xb9adc9); sp.scale.set(1, spBad ? 0.92 : 1, spBad ? 0.92 : 1);
   applyView();
   renderWorkPanel(); renderInspector();

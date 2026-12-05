@@ -89,7 +89,7 @@ export const PARTS = [
     func: 'Festlager der Abtriebswelle in der linken Gehäusebohrung: außen am Bund, innen vom Sicherungsring 17 gehalten. Beidseitig abgedichtet (2RS) und mit Lebensdauer-Fettschmierung. Nimmt Radial- und Axialkräfte auf.' },
   { pos: 12, name: 'Rillenkugellager', norm: 'DIN 625 – 6205', mat: '100Cr6', type: BEARING, wear: true, deps: [3, 9], tool: ['abzieher', 'presse'], toolIn: ['huelse'], pull: [1, 0, 0], brg: [25, 52, 15],
     func: 'Lager der Abtriebswelle in der Lagerwand. Offen – wird durch das Öl geschmiert, das das Stirnrad 7 beim Eintauchen hochschleudert (Sprühnebel).' },
-  { pos: 13, name: 'Rillenkugellager (Ritzelwelle, hinten)', norm: 'DIN 625 – 6002', mat: '100Cr6', type: BEARING, wear: true, parent: 4, deps: [4], tool: ['abzieher'], toolIn: ['huelse', 'waermer'], pull: [-1, 0, 0], brg: [15, 32, 9],
+  { pos: 13, name: 'Rillenkugellager (Ritzelwelle, hinten)', norm: 'DIN 625 – 6201', mat: '100Cr6', type: BEARING, wear: true, parent: 4, deps: [4], tool: ['abzieher'], toolIn: ['huelse', 'waermer'], pull: [-1, 0, 0], brg: [12, 32, 10],
     bad: { khammer: 'Nie mit dem Hammer auf ein Lager! Abzieher verwenden.' },
     func: 'Lagert die Ritzelwelle auf der Abtriebsseite. Stützt sich mit dem Außenring am Bord der Gehäusebohrung ab (angestellte Lagerung).' },
   { pos: 14, name: 'Rillenkugellager (Ritzelwelle, vorne)', norm: 'DIN 625 – 6203', mat: '100Cr6', type: BEARING, wear: true, parent: 4, deps: [4], tool: ['abzieher'], toolIn: ['huelse', 'waermer'], pull: [1, 0, 0], brg: [17, 40, 12],
