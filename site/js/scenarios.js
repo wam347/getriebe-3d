@@ -28,10 +28,10 @@ export const SCENARIOS = [
     goal: (w) => w.allOut() && w.flags.drained && !w.flags.spill,
     hints: [
       'Vor jeder Arbeit: Hauptschalter aus und mit Schloss sichern (Knopf „🔒 Freischalten“). Dann Auffangwanne unterstellen und die Verschlussschraube Pos. 32 mit dem Ringschlüssel öffnen.',
-      'Durch Lösen der 8 Zylinderschrauben (Pos. 28) zerfällt das Getriebe in die Baugruppen Gehäuse und Lagerdeckel. Vorher außen: Gewindestift 37 → Kupplung 34, Spannelement 36 → Riemenscheibe 35.',
+      'Durch Lösen der 6 Zylinderschrauben (Pos. 28) zerfällt das Getriebe in die Baugruppen Gehäuse und Lagerdeckel. Vorher außen: Gewindestift 37 → Kupplung 34; Spannschrauben von 36 lösen → Riemenscheibe 35 → Spannelement 36.',
       'Abtriebswelle zuerst: RWDR 21 heraushebeln, Sicherungsring 17 (Innenzange), Passscheibe 24, dann Welle mit Stiftzieher zur Abtriebsseite. Ritzelwelle danach: Sicherungsring 16, Stirnrad 7 (Abzieher), Sicherungsring 18, Welle zur Deckelseite.',
     ],
-    solution: 'Reihenfolge z. B.: Freischalten → Wanne → 32/33 (Öl ab) → 38 → 37, 34, 26 → 36, 35 → 28/29 → 2 (Deckel mit Antriebswelle) → 23 → 21, 17, 24 → 3 (Abtriebswelle, Stiftzieher) → 8, 27, 12, 9 → 16, 7, 25, 18 → 4 (Ritzelwelle) → Lager 13, 14, 11 abziehen → Deckel: 30, 6, 22, 15, Antriebswelle auspressen, 19, 10, 20 abziehen.',
+    solution: 'Reihenfolge z. B.: Freischalten → Wanne → 32/33 (Öl ab) → 38 → 37, 34, 26 → Spannschrauben 36 lösen, 35, 36 → 28/29 → 2 (Deckel mit Antriebswelle) → 23 → 21, 17, 24 → 3 (Abtriebswelle, Stiftzieher) → 8, 27, 12, 9 → 16, 7, 25, 18 → 4 (Ritzelwelle) → Lager 13, 14, 11 abziehen → Deckel: 30, 6, 22, 15, Antriebswelle auspressen, 19, 10, 20 abziehen.',
   },
   {
     id: 'montage', level: 2, title: 'Getriebe montieren und in Betrieb nehmen', start: { allOut: true },
@@ -41,7 +41,7 @@ export const SCENARIOS = [
       ['Ritzelwelle mit Lagern und Stirnrad 7 eingebaut', (w) => [4, 13, 14, 7, 16, 18, 25].every(w.inPlace)],
       ['Abtriebswelle mit Stirnrad 8 und Lagern eingebaut', (w) => [3, 8, 27, 9, 11, 12, 24, 17].every(w.inPlace)],
       ['Lagerdeckel mit Antriebswelle montiert – Schrauben über Kreuz, 8,3 Nm', (w) => w.inPlace(28) && w.flags.flangeOk],
-      ['Kupplung, Dichtringe, Riemenscheibe montiert', (w) => [21, 22, 34, 35, 36, 37].every(w.inPlace)],
+      ['Kupplung, Dichtringe, Riemenscheibe montiert, Spannelement angezogen', (w) => [21, 22, 34, 35, 36, 37].every(w.inPlace) && !w.ps[36].loose],
       ['Öl nach Typenschild eingefüllt (Sorte und Menge)', (w) => oilOk(w) && w.inPlace(38)],
       finalTask,
     ],
@@ -51,7 +51,7 @@ export const SCENARIOS = [
       'Lager mit Montagehülse oder warm (Anwärmgerät) aufziehen – nie mit dem Hammer. Stirnrad 7 mit der Gewindestange M6 in der Zentrierbohrung aufpressen. Vor der Abtriebswelle müssen Lager 12, Buchse 9 und Stirnrad 8 mit Passfeder 27 im Gehäuse liegen.',
       'Deckel erst schließen, wenn beide Wellen im Gehäuse sind und die Antriebswelle im Deckel steckt. Öl: Typenschild anklicken (CLP 220, 0,35 l). Vor dem Probelauf Sicherung entfernen.',
     ],
-    solution: 'Umgekehrte Demontagereihenfolge: Lager auf die Wellen (Hülse/Anwärmen) → Ritzelwelle mit 13/14 einsetzen, Ring 18, Passfeder 25, Stirnrad 7 (Gewindestange), Ring 16 → Lager 12 + Buchse 9 einlegen, Stirnrad 8 + Passfeder 27 halten, Abtriebswelle mit Lager 11 durchschieben → Passscheibe 24, Ring 17, RWDR 21 → Antriebswelle mit 20, 10, 19 in den Deckel pressen, Ring 15, RWDR 22, Ritzel 6 + Spannstift 30 → neue Flachdichtung 23 → Deckel aufsetzen → Federringe + Schrauben über Kreuz mit 8,3 Nm → Passfeder 26, Kupplung 34, Gewindestift 37 → Riemenscheibe 35 + Spannelement 36 → 33 + 32, Öl CLP 220 0,35 l, 38 → Freigeben → Probelauf.',
+    solution: 'Umgekehrte Demontagereihenfolge: Lager auf die Wellen (Hülse/Anwärmen) → Ritzelwelle mit 13/14 einsetzen, Ring 18, Passfeder 25, Stirnrad 7 (Gewindestange), Ring 16 → Lager 12 + Buchse 9 einlegen, Stirnrad 8 + Passfeder 27 halten, Abtriebswelle mit Lager 11 durchschieben → Passscheibe 24, Ring 17, RWDR 21 → Antriebswelle mit 20, 10, 19 in den Deckel pressen, Ring 15, RWDR 22, Ritzel 6 + Spannstift 30 → neue Flachdichtung 23 → Deckel aufsetzen → Federringe + Schrauben über Kreuz mit 8,3 Nm → Passfeder 26, Kupplung 34, Gewindestift 37 → Spannelement 36 einsetzen, Riemenscheibe 35 aufschieben, Spannschrauben anziehen → 33 + 32, Öl CLP 220 0,35 l, 38 → Freigeben → Probelauf.',
   },
   {
     id: 'oel', level: 1, title: 'Ölwechsel nach Wartungsplan', start: { oilOld: true },
@@ -82,8 +82,8 @@ export const SCENARIOS = [
       finalTask,
     ],
     goal: (w) => fixedPart(21)(w) && oilOk(w) && w.probeOk(),
-    hints: ['Starte einen Probelauf und sieh dir die Stelle an, wo das Öl herkommt (Werkzeug 👁 Sichtprüfung).', 'Der RWDR 21 sitzt hinter der Riemenscheibe. Dafür muss nur das Spannelement 36 und die Riemenscheibe 35 ab – der Deckel bleibt drauf.', 'Neuen RWDR mit der Montagehülse einpressen (Dichtlippe zum Öl). Danach Öl bis zur Schauglas-Mitte ergänzen (38 öffnen → „🛢 Öl einfüllen“).'],
-    solution: 'Radialwellendichtring 21 verhärtet. Freischalten → 36, 35 ab → 21 heraushebeln → Neuteil mit Montagehülse einpressen → 35, 36 (Drehmoment) → Öl CLP 220 ergänzen (ca. 0,08 l) → Freigeben → Probelauf: dicht.',
+    hints: ['Starte einen Probelauf und sieh dir die Stelle an, wo das Öl herkommt (Werkzeug 👁 Sichtprüfung).', 'Der RWDR 21 sitzt hinter der Riemenscheibe. Dafür: Spannschrauben des Spannelements 36 lösen, Riemenscheibe 35 abnehmen, Spannelement abziehen – der Deckel bleibt drauf.', 'Neuen RWDR mit der Montagehülse einpressen (Dichtlippe zum Öl). Danach Öl bis zur Schauglas-Mitte ergänzen (38 öffnen → „🛢 Öl einfüllen“).'],
+    solution: 'Radialwellendichtring 21 verhärtet. Freischalten → Spannschrauben 36 lösen → 35 ab → 36 ab → 21 heraushebeln → Neuteil mit Montagehülse einpressen → 36 einsetzen, 35 aufschieben, Spannschrauben anziehen (Drehmoment) → Öl CLP 220 ergänzen (ca. 0,08 l) → Freigeben → Probelauf: dicht.',
   },
   {
     id: 'heiss', level: 1, title: 'Getriebe wird zu heiß', start: { oilL: 0.8 },
@@ -151,7 +151,7 @@ export const SCENARIOS = [
     ],
     goal: (w) => fixedPart(27)(w) && w.probeOk(),
     hints: ['Halte die Antriebsseite fest und dreh an der Riemenscheibe (🔄): Wo ist Spiel?', 'Die Verbindung Stirnrad 8 – Abtriebswelle sitzt innen. Dafür muss die Abtriebswelle raus.', 'Nach dem Ausbau Passfeder 27 reinigen und prüfen (👁).'],
-    solution: 'Passfeder 27 (A 8 × 7 × 14) ausgeschlagen. Öl ab → Riemenscheibe → RWDR 21 → Deckel → Ring 17, Passscheibe 24 → Abtriebswelle ausbauen → Passfeder prüfen und ersetzen → in umgekehrter Reihenfolge montieren → Probelauf. Ursache prüfen: Flächenpressung p = F / ((h − t₁) · l_tr).',
+    solution: 'Passfeder 27 (A 8 × 7 × 14) ausgeschlagen. Öl ab → Spannschrauben lösen, Riemenscheibe, Spannelement → RWDR 21 → Deckel → Ring 17, Passscheibe 24 → Abtriebswelle ausbauen → Passfeder prüfen und ersetzen → in umgekehrter Reihenfolge montieren → Probelauf. Ursache prüfen: Flächenpressung p = F / ((h − t₁) · l_tr).',
   },
   {
     id: 'zahn', level: 3, title: 'Klopfen im Takt der Antriebswelle', start: { defects: { 6: { kind: 'broken', find: [{ tools: ['auge'], when: 'open', text: 'Am Ritzel 6 ist ein Zahn ausgebrochen!' }], indirect: [{ tools: ['oelprobe'], at: [32, 1, 38], text: 'In der Ölprobe glänzen grobe Metallsplitter!' }, { tools: ['stetho'], when: 'running', text: 'Klopfen von der Deckelseite, oben – im Takt der Antriebswelle.' }] } } },

@@ -10,18 +10,20 @@ und speichert die Daten in SQLite. Aufbau, Lehrer-Ansicht und Konten wie bei **M
   Motor mit Rotex-Kupplung, Riemenscheibe mit Spannelement, Ölsumpf mit Schauglas, Typenschild
 - **Lage und Außenform wie in der Zusammenbauzeichnung SG 150 (Blatt 1):** Abtrieb links, Trennfuge mit Lagerdeckel und Antrieb rechts,
   schräge Gehäuseoberkante, kegeliger Lagerdeckel, schräger Kammerboden (Ölsumpf an der Trennfuge), Lagerwand mit Kernaussparungen, Füße
-- **Ansichten:** ✂ Halbschnitt wie in der Zusammenbauzeichnung (Schnittflächen farbig), 👻 Röntgen, ⇔ Explosion (Regler),
+- **Ansichten:** ✂ Halbschnitt wie in der Zusammenbauzeichnung (geschlossene, schraffierte Schnittflächen), 👻 Röntgen, ⇔ Explosion (Regler),
   🏷 Positionsnummern, ⟳ Drehen, 🧰 Blick auf die Werkbank
 - **Werkstatt:** 25 Werkzeuge, Hilfs- und Prüfmittel. Jedes Teil hat seine Ausbau-Reihenfolge und das passende Werkzeug
   (Sicherungsringzange innen/außen, Abzieher, Stiftzieher, Splinttreiber, Montagehülse, Anwärmgerät, Gewindestange M6 …).
   Falsche Werkzeuge werden abgelehnt – oder beschädigen das Teil (z. B. Hammer auf ein Wälzlager → Lagergeräusch im Probelauf).
   Ausgebaute Teile und Baugruppen landen auf der Werkbank und können dort weiter zerlegt werden.
-- **Arbeitssicherheit und Umwelt:** 🔒 Freischalten und sichern (ohne geht nichts), 🛢 Auffangwanne (sonst läuft das Öl auf
-  die Werkbank → Ölbindemittel), 🥽 PSA vor dem Kaltreiniger
+- **Arbeitssicherheit und Umwelt:** 🔒 Freischalten und sichern (ohne geht nichts), vor dem Öffnen des Gehäuses Öl ablassen,
+  🛢 Auffangwanne (sonst läuft das Öl auf die Werkbank → Ölbindemittel), 🥽 PSA vor dem Kaltreiniger
+- **Spannelement:** erst die Spannschrauben lösen, dann Riemenscheibe abnehmen, dann Spannelement abziehen – bei der Montage umgekehrt,
+  zum Schluss Spannschrauben mit dem Drehmomentschlüssel anziehen
 - **Prüfen:** Sichtprüfung, von Hand drehen, Stethoskop und IR-Thermometer im Probelauf, Messschieber, Bügelmessschraube
   (Lagersitze mit Toleranz), Ölprobe. Teile müssen vor der Sicht- und Maßkontrolle gereinigt werden.
 - **Verschleißteile** nach Arbeitsblatt (Dichtungen, Sicherungsringe, Schrauben + Federringe, Wälzlager) durch Neuteile ersetzen
-- **Montage:** Kreuzfolge und Anziehmoment der 8 Deckelschrauben (Dialog, M6 · 8.8 · 8,3 Nm), Stirnrad 7 mit Gewindestange
+- **Montage:** Kreuzfolge und Anziehmoment der 6 Deckelschrauben (Dialog, M6 · 8.8 · 8,3 Nm), Stirnrad 7 mit Gewindestange
   aufpressen, Öl nach Typenschild (CLP 220, 0,35 l), Ölstand im Schauglas
 - **Probelauf:** Wellen drehen mit den richtigen Übersetzungen, gemessene Abtriebsdrehzahl, Temperatur, Geräusch (Ton),
   Ölverlust (Pfützen). Befunde je nach Zustand: undicht, Klopfen, Lagergeräusch, Kraftfluss unterbrochen …

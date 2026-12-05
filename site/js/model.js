@@ -37,6 +37,7 @@ const MAT = {
   bench: { color: 0x6b4f35, roughness: 0.85, metalness: 0.0 },
   mat: { color: 0x2d3a34, roughness: 0.95, metalness: 0.0 },
   belt: { color: 0x202124, roughness: 0.8, metalness: 0.0 },
+  slot: { color: 0x25292e, roughness: 0.6, metalness: 0.6 },
 };
 export const CUT_COLOR = 0xd7864a;
 function m(name, extra = {}) { return new THREE.MeshStandardMaterial({ ...MAT[name], ...extra }); }
@@ -106,11 +107,11 @@ function gear({ m: mod, z, beta = 0, hand = 1, x0, x1, bore = 0, key = null, pha
   if (bore) {
     const h = new THREE.Path();
     if (key) { // Bohrung mit Nabennut oben (+Y)
-      const b = key.b / 2, top = bore / 2 + key.t2;
-      const a0 = Math.asin(b / (bore / 2));
-      h.moveTo((bore / 2) * Math.cos(Math.PI / 2 + a0), (bore / 2) * Math.sin(Math.PI / 2 + a0));
-      h.absarc(0, 0, bore / 2, Math.PI / 2 + a0, Math.PI / 2 - a0 + TAU, false);
-      h.lineTo(b, top); h.lineTo(-b, top); h.closePath();
+      const b = key.b / 2, top = bore / 2 + key.t2, rb = bore / 2;
+      const a0 = Math.asin(b / rb), pts = [];
+      for (let i = 0; i <= 48; i++) { const t = Math.PI / 2 + a0 + (TAU - 2 * a0) * i / 48; pts.push(new THREE.Vector2(rb * Math.cos(t), rb * Math.sin(t))); }
+      pts.push(new THREE.Vector2(b, top), new THREE.Vector2(-b, top));
+      h.setFromPoints(pts);
     } else h.absarc(0, 0, bore / 2, 0, TAU, true);
     s.holes.push(h);
   }
@@ -221,7 +222,7 @@ function hexHead(sw, h, cx, cy, cz, axis, mat) {
 const INN = { z0: -38, z1: 38, y0: -93, y1: 46, r: 6 };      // Öffnung an der Trennfuge
 const FLG = { z0: -56, z1: 56, y0: -98, y1: 58, r: 10 };     // Flansch
 const W_OUT = 46, W_IN = 38;                                  // Gehäusebreite außen/innen (halbe)
-export const SCREW_POS = [[50, -50], [50, 50], [5, 50], [-45, 50], [-88, 50], [-88, -50], [-45, -50], [5, -50]].map(([y, z]) => ({ y, z }));
+export const SCREW_POS = [[50, -50], [50, 50], [-45, 50], [-88, 50], [-88, -50], [-45, -50]].map(([y, z]) => ({ y, z }));
 export const PIN_POS = [{ y: 28, z: -50 }, { y: -68, z: 50 }];
 const outline = (o) => roundRect(new THREE.Shape(), o.z0, o.y0, o.z1, o.y1, o.r);
 const innerPath = () => { const p = new THREE.Path(); roundRect(p, INN.z0, INN.y0, INN.z1, INN.y1, INN.r); return p; };
@@ -282,9 +283,8 @@ export function buildGearbox() {
     const w1 = new THREE.Shape(); roundRect(w1, -W_IN - 0.5, -70, W_IN + 0.5, 36, 2); w1.holes.push(circlePath(0, 0, 26)); w1.holes.push(circlePath(0, -45, 20));
     g.add(slab(w1, -78, -62, paint));
     // Lagernabe W2 für das Ritzelwellenlager an der Trennfuge (Rippe vom Boden)
-    const w2 = new THREE.Shape(); w2.moveTo(-14, -87); w2.lineTo(14, -87); w2.lineTo(14, -45); w2.absarc(0, -45, 28, 0, Math.PI, false); w2.lineTo(-14, -87);
-    w2.holes.push(circlePath(0, -45, 20));
-    g.add(slab(w2, -35, -23, paint));
+    g.add(lathe([[20, -35], [25, -35], [25, -23], [20, -23], [20, -35]], paint, 64).translateY(-45));
+    g.add(prof([[-35, -67], [-23, -67], [-23, floorY(-23) - 2], [-35, floorY(-35) - 2]], -5, 5, paint));
     // Lagerrohr der Abtriebswelle (zwischen linker Wand und W1) und Dichtungsbuckel außen
     g.add(tube(26, 33, -110, -78, paint));
     g.add(lathe([[21, -125.6], [31, -125.6], [33, -123], [33, -118], [26, -118], [26, -119.6], [21, -119.6], [21, -125.6]], paint, 64));
@@ -296,7 +296,7 @@ export function buildGearbox() {
     g.add(prof([[-127, -105], [-96, -105], [-96, -99], [-32, -99], [-32, -105], [-8.5, -105], [-8.5, -94.6], [-127, -94.6]], -66, 66, paint));
     for (const z of [-54, 54]) for (const x of [-114, -20]) { const h = new THREE.CylinderGeometry(4.5, 4.5, 10.5, 20); h.translate(x, -100, z); g.add(new THREE.Mesh(h, new THREE.MeshStandardMaterial({ color: 0x111317 }))); }
     // Auge für die Ölablassschraube (vorne) und für die Einfüllschraube (oben an der Trennfuge)
-    const eye = new THREE.CylinderGeometry(13, 13, 3, 32); eye.rotateX(Math.PI / 2); eye.translate(-26, -85, W_OUT + 1.5); g.add(new THREE.Mesh(eye, mach));
+    const eye = new THREE.CylinderGeometry(11, 11, 1, 32); eye.rotateX(Math.PI / 2); eye.translate(-26, -84, W_OUT + 0.5); g.add(new THREE.Mesh(eye, mach));
     const top = new THREE.CylinderGeometry(13, 14, 7, 32); top.translate(-12, topY(-12) + 2.5, 0); g.add(new THREE.Mesh(top, mach));
     return { paint, mach };
   }, { clip: true });
@@ -336,6 +336,7 @@ export function buildGearbox() {
     const st = m('steel');
     g.add(lathe([[0, -20], [5.5, -20], [6, -19.5], [6, 1], [10, 1.5], [10, 73], [8, 75], [8, 148.4], [7.4, 149], [0, 149]], st));
     const dm = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshStandardMaterial({ color: 0x111111 })); dm.rotation.y = Math.PI / 2; dm.position.set(149.1, 0, 0); g.add(dm);
+    g.add(keyMesh(4.6, 3.03, 24.6, 119.2, 5, m('slot'))); // Passfedernut für Pos. 26
   });
   // Pos. 6 Ritzel
   add(6, 'A', (g) => {
@@ -382,6 +383,7 @@ export function buildGearbox() {
     g.add(lathe([[0, -75], [8, -75], [8.5, -74.5], [8.5, -62], [10, -61.5], [10, -37], [8.5, -36.5], [8.5, -1.1], [8, -0.6], [0, -0.6]], st).translateY(-45));
     g.add(gear({ m: GEAR.mn2, z: GEAR.z3, beta: GEAR.beta, hand: 1, x0: -61, x1: -37, bore: 0, phase: Math.PI / 2, mat: st }).translateY(-45));
     const dm = new THREE.Mesh(new THREE.CircleGeometry(2, 20), new THREE.MeshStandardMaterial({ color: 0x111111 })); dm.rotation.y = Math.PI / 2; dm.position.set(-0.5, -45, 0); g.add(dm);
+    g.add(keyMesh(4.6, 3.03, 9.6, -12.8, 5.5, m('slot')).translateY(-45)); // Passfedernut für Pos. 25
   });
   add(7, 'B', (g) => { g.add(gear({ m: GEAR.m1, z: GEAR.z2, x0: -14, x1: -2, bore: 17, key: { b: 5, t2: 2.3 }, phase: Math.PI / 2 + Math.PI / GEAR.z2, mat: m('gear') }).translateY(-45)); });
   add(25, 'B', (g) => { g.add(keyMesh(5, 5, 10, -13, 5.5, m('steel')).translateY(-45)); });
@@ -393,8 +395,9 @@ export function buildGearbox() {
   // ---------------- Abtriebswelle (Achse A, links)
   add(3, 'A', (g) => {
     const st = m('steel');
-    g.add(lathe([[0, -187], [14.5, -187], [15, -186.5], [15, -119.6], [12.5, -119.6], [12.5, -42.5], [12, -42], [0, -42]], st));
-    const dm = new THREE.Mesh(new THREE.CircleGeometry(3.5, 20), new THREE.MeshStandardMaterial({ color: 0x111111 })); dm.rotation.y = -Math.PI / 2; dm.position.set(-187.1, 0, 0); g.add(dm);
+    g.add(lathe([[0, -193], [14.5, -193], [15, -192.5], [15, -119.6], [12.5, -119.6], [12.5, -42.5], [12, -42], [0, -42]], st));
+    const dm = new THREE.Mesh(new THREE.CircleGeometry(3.5, 20), new THREE.MeshStandardMaterial({ color: 0x111111 })); dm.rotation.y = -Math.PI / 2; dm.position.set(-193.1, 0, 0); g.add(dm);
+    g.add(keyMesh(7.6, 4.03, 13.6, -58.8, 8.5, m('slot'))); // Passfedernut für Pos. 27
   });
   add(8, 'A', (g) => { g.add(gear({ m: GEAR.mn2, z: GEAR.z4, beta: GEAR.beta, hand: -1, x0: -60, x1: -44, bore: 25, key: { b: 8, t2: 3.3 }, phase: -Math.PI / 2 + Math.PI / GEAR.z4, mat: m('gear') })); });
   add(27, 'A', (g) => { g.add(keyMesh(8, 7, 14, -59, 8.5, m('steel'))); });
@@ -414,8 +417,8 @@ export function buildGearbox() {
   });
   add(36, 'A', (g) => {
     const s = m('steel'), bo = m('blackOx');
-    g.add(tube(15, 27.4, MX(170), MX(143), s)); g.add(tube(15, 34, MX(176), MX(170), s));
-    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3; g.add(capScrew(5, 30, MX(176), Math.sin(a) * 24.5, Math.cos(a) * 24.5, bo, 1)); }
+    g.add(tube(15, 27.3, -181, -148, s)); g.add(tube(15, 34, -187, -181.2, s));
+    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3; g.add(capScrew(5, 30, -187, Math.sin(a) * 24.5, Math.cos(a) * 24.5, bo, 1)); }
   });
 
   // ---------------- Verbindungselemente
@@ -428,10 +431,11 @@ export function buildGearbox() {
   // Ölablass vorne unten (Achse Z)
   add(32, null, (g) => {
     const z = m('zinc');
-    const h = new THREE.CylinderGeometry(22 / 2 / Math.cos(Math.PI / 6), 22 / 2 / Math.cos(Math.PI / 6), 8, 6); h.rotateX(Math.PI / 2); h.translate(-26, -85, W_OUT + 8.5); g.add(new THREE.Mesh(h, z));
-    const sh = new THREE.CylinderGeometry(8, 8, 12, 20); sh.rotateX(Math.PI / 2); sh.translate(-26, -85, W_OUT - 2); g.add(new THREE.Mesh(sh, z));
+    const h = new THREE.CylinderGeometry(17 / 2 / Math.cos(Math.PI / 6), 17 / 2 / Math.cos(Math.PI / 6), 6, 6); h.rotateX(Math.PI / 2); h.translate(-26, -84, W_OUT + 6.4); g.add(new THREE.Mesh(h, z));
+    const fl = new THREE.CylinderGeometry(9, 9, 1.2, 24); fl.rotateX(Math.PI / 2); fl.translate(-26, -84, W_OUT + 2.8); g.add(new THREE.Mesh(fl, z));
+    const sh = new THREE.CylinderGeometry(6, 6, 7.6, 20); sh.rotateX(Math.PI / 2); sh.translate(-26, -84, W_OUT - 2); g.add(new THREE.Mesh(sh, z));
   });
-  add(33, null, (g) => { const r = new THREE.Mesh(new THREE.TorusGeometry(9, 1, 8, 32), m('copper')); r.scale.set(1, 1, 0.7); r.position.set(-26, -85, W_OUT + 3.8); g.add(r); });
+  add(33, null, (g) => { const r = new THREE.Mesh(new THREE.TorusGeometry(7, 1, 8, 32), m('copper')); r.scale.set(1, 1, 0.7); r.position.set(-26, -84, W_OUT + 1.4); g.add(r); });
   add(38, null, (g) => {
     const z = m('zinc'), y0 = topY(-12) + 3.8;
     const h = new THREE.CylinderGeometry(11, 11, 8, 6); h.translate(-12, y0 + 4, 0); g.add(new THREE.Mesh(h, z));
@@ -485,8 +489,13 @@ export function buildGearbox() {
 
   // Auffangwanne (unter der Ölablassschraube)
   const tray = new THREE.Group(); root.add(tray);
-  { const w = m('zinc', { color: 0x8c9aa6 }); const bx = new THREE.Mesh(new THREE.BoxGeometry(80, 14, 70), w); bx.position.set(-26, BENCH_Y + 7, 95); tray.add(bx);
-    const o = new THREE.Mesh(new THREE.BoxGeometry(74, 2, 64), m('oilOld')); o.position.set(-26, BENCH_Y + 9, 95); o.userData.trayOil = true; tray.add(o); o.visible = false;
+  { const w = m('zinc', { color: 0x8c9aa6, side: THREE.DoubleSide });
+    const add2 = (sx, sy, sz, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), w); b.position.set(x, y, z); tray.add(b); };
+    const cx = -26, cz = 112, y0 = BENCH_Y;
+    add2(84, 1.5, 74, cx, y0 + 0.75, cz);                                    // Boden
+    add2(84, 14, 1.5, cx, y0 + 7, cz - 36.25); add2(84, 14, 1.5, cx, y0 + 7, cz + 36.25); // Längswände
+    add2(1.5, 14, 71, cx - 41.25, y0 + 7, cz); add2(1.5, 14, 71, cx + 41.25, y0 + 7, cz); // Stirnwände
+    const o = new THREE.Mesh(new THREE.BoxGeometry(80, 4, 70), m('oilOld')); o.position.set(cx, y0 + 3.6, cz); o.userData.trayOil = true; tray.add(o); o.visible = false;
     tray.visible = false; tray.traverse(x => x.userData.noPick = true); }
 
   // Teilmittelpunkte und Bounding-Boxen im Grundzustand

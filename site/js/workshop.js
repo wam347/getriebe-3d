@@ -65,6 +65,8 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
     if (!flags.lock) { err('⚠ Unfallgefahr! Erst die Anlage freischalten und gegen Wiedereinschalten sichern (Hauptschalter aus, Vorhängeschloss, Schild).', 'warn'); return false; }
     if (probe.running) { err('Erst den Probelauf beenden.'); return false; }
     const c = canRemove(pos); if (!c.ok) { err(c.why); return false; }
+    if ([28, 2, 23].includes(pos) && oil.l > 0.01) { err('🛢 Vor dem Zerlegen erst das Öl ablassen: Auffangwanne unterstellen, Verschlussschraube Pos. 32 herausdrehen.'); return false; }
+    if (pos === 35 && inPlace(36) && !ps[36].loose) { err('Die Riemenscheibe sitzt noch fest: erst die Spannschrauben des Spannelements (Pos. 36) mit dem Innensechskantschlüssel lösen.'); return false; }
     if (!p.tool.includes(tool)) {
       if (p.bad?.[tool]) { // geht – aber mit Schaden
         err(p.bad[tool]);
@@ -110,17 +112,36 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
     }
     if (pos === 28) flags.flangeOk = extra.ok, flags.flangeInfo = extra.info;
     ps[pos].st = 'in'; ps[pos].outAt = 0;
+    if (pos === 36) ps[36].loose = true;
     let note = '';
     if (BEARINGS.includes(pos)) note = tool === 'waermer' ? 'auf ca. 80 °C anwärmen' : 'Kraft nur über den Ring mit Festsitz';
     if (pos === 21 || pos === 22) note = 'Dichtlippe zum Öl, leicht einölen';
     if (pos === 7) note = 'Gewindestange M6 in Zentrierbohrung DM6';
     if (pos === 28) note = extra.info || '';
     if (pos === 32) note = ps[33].isNew ? 'mit neuem Dichtring' : 'Dichtring wiederverwendet!';
-    if (pos === 36) note = 'Spannschrauben über Kreuz anziehen';
+    if (pos === 36) note = 'Spannschrauben noch nicht angezogen';
     if (ps[pos].isNew) note = (note ? note + ' · ' : '') + 'Neuteil';
     addPlan('mont', `${p.name} (${pos}) ${verbIn(p)}`, tool, note);
     mode = 'mont';
     changed(); onChange('install', pos); return true;
+  }
+
+  // ---------------------------------------------------------------- Spannelement lösen / anziehen
+  function loosen36(tool) {
+    if (!flags.lock) { err('⚠ Unfallgefahr! Erst die Anlage freischalten und gegen Wiedereinschalten sichern.'); return false; }
+    if (!inPlace(36) || ps[36].loose) { err('Die Spannschrauben sind schon gelöst.'); return false; }
+    if (tool !== 'inbus') { err('Die Spannschrauben haben Innensechskant – Innensechskantschlüssel nehmen.'); return false; }
+    ps[36].loose = true;
+    addPlan('dem', 'Spannschrauben des Spannelements (36) über Kreuz lösen', tool, 'in mehreren Durchgängen');
+    changed(); onChange('loosen', 36); return true;
+  }
+  function tighten36(tool) {
+    if (!inPlace(36) || !ps[36].loose) { err('Das Spannelement ist nicht gelöst.'); return false; }
+    if (!inPlace(35)) { err('Erst die Riemenscheibe (Pos. 35) aufschieben, dann das Spannelement spannen.'); return false; }
+    if (tool !== 'drehmo') { err('Spannschrauben gleichmäßig mit dem Drehmomentschlüssel anziehen.'); return false; }
+    ps[36].loose = false;
+    addPlan('mont', 'Spannschrauben des Spannelements (36) über Kreuz anziehen', tool, 'in mehreren Durchgängen, Anziehmoment nach Hersteller');
+    changed(); onChange('tighten', 36); return true;
   }
 
   // ---------------------------------------------------------------- Prüfen, Reinigen, Ersetzen
@@ -297,6 +318,7 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
     if (d(30) === 'sheared') add('Motor läuft, aber Ritzel und Abtrieb stehen still – die Antriebswelle dreht durch.', 'bad', 'still');
     if (d(6) === 'broken') add('Periodisches Klopfen im Takt der Antriebswelle (ca. 23 Schläge je Sekunde).', 'bad', 'knock');
     if (d(27) === 'worn') add('Riemenscheibe ruckt beim Anlauf, Klacken bei jedem Lastwechsel (Verdrehspiel am Abtrieb).', 'bad', 'jerk');
+    if (inPlace(36) && ps[36].loose) add('Die Riemenscheibe rutscht auf der Welle durch – Spannelement 36 ist nicht angezogen.', 'bad', 'clamp');
     if (d(34) === 'spider') add('Schläge beim Anlauf an der Kupplung, gelber Abrieb unter der Kupplung.', 'bad', 'coupling');
     for (const p of PARTS) if (ps[p.pos].damaged && !BEARINGS.includes(p.pos) && !SEALS.includes(p.pos)) add(`${short(p.pos)} ist beschädigt eingebaut.`, 'warn', 'dmg' + p.pos);
     return out;
@@ -336,7 +358,7 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
 
   reset();
   return {
-    reset, isIn, inPlace, outAncestor, canRemove, canInstall, remove, install, clean, replace, inspect, fillOil, drainSome, cleanSpill,
+    reset, isIn, inPlace, loosen36, tighten36, outAncestor, canRemove, canInstall, remove, install, clean, replace, inspect, fillOil, drainSome, cleanSpill,
     startProbe, stopProbe, probeOk, evaluate, leakAt, probeTemp, missing, setFlag, levelText,
     get ps() { return ps; }, get oil() { return oil; }, get flags() { return flags; }, get plan() { return plan; }, get errors() { return errors; }, get probe() { return probe; }, get mode() { return mode; },
     wearStatus() { const need = WEAR.filter(p => !P[p].optional); return { need, done: need.filter(p => ps[p].isNew) }; },

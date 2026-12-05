@@ -23,7 +23,7 @@ function toast(msg, kind = 'info') { const t = $('#toast'); t.textContent = msg;
 
 // ================================================================ Szene
 const container = $('#canvas-container');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -58,15 +58,30 @@ const S = 0.01; // mm → Szene
 // Schnittebene (vordere Hälfte weg) und Schnittflächen-Färbung
 const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 const CLIP_PARTS = [1, 2, 23, 28, 29, 31, 32, 33, 38];
-const capMeshes = [];
-for (const pos of CLIP_PARTS) {
-  for (const m of G.parts.get(pos).meshes) {
-    if (!m.material.isMeshStandardMaterial || m.material.side !== THREE.FrontSide) continue;
-    const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: CUT_COLOR, side: THREE.BackSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 }));
-    cap.visible = false; cap.userData.noPick = true; cap.userData.cap = true;
-    m.add(cap); capMeshes.push(cap);
+// Geschlossene Schnittflächen mit Stencil-Verfahren: Rück-/Vorderseiten der Gehäuseteile zählen im Stencil-Puffer,
+// danach wird die Schnittebene nur dort (schraffiert) gezeichnet, wo Material liegt – auch bei überlappenden Teilen.
+const CAP_PARTS = [1, 2, 23];
+const stencilMeshes = [];
+const stMat = (side, op) => new THREE.MeshBasicMaterial({ depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc,
+  side, clippingPlanes: [cutPlane], stencilFail: op, stencilZFail: op, stencilZPass: op });
+const stBack = stMat(THREE.BackSide, THREE.IncrementWrapStencilOp), stFront = stMat(THREE.FrontSide, THREE.DecrementWrapStencilOp);
+for (const pos of CAP_PARTS) for (const m of G.parts.get(pos).meshes) {
+  for (const mt of [stBack, stFront]) {
+    const sm = new THREE.Mesh(m.geometry, mt); sm.renderOrder = 1; sm.visible = false; sm.userData.noPick = true; sm.userData.cap = true; sm.userData.capPos = pos;
+    m.add(sm); stencilMeshes.push(sm);
   }
 }
+function hatchTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#d7864a'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#7a3f17'; x.lineWidth = 3;
+  for (let k = -64; k <= 128; k += 32) { x.beginPath(); x.moveTo(k, 64); x.lineTo(k + 64, 0); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(560 / 9, 320 / 9); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const capPlane = new THREE.Mesh(new THREE.PlaneGeometry(560, 320), new THREE.MeshBasicMaterial({ map: hatchTexture(), stencilWrite: true, stencilRef: 0,
+  stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
+capPlane.position.set(-20, -20, 0); capPlane.renderOrder = 1.1; capPlane.visible = false; capPlane.userData.noPick = true; capPlane.userData.cap = true;
+capPlane.onAfterRender = (r) => r.clearStencil();
+G.root.add(capPlane);
 
 // ================================================================ Werkstatt
 const slots = new Map(); // oberste ausgebaute Baugruppe → Platz auf der Werkbank
@@ -179,12 +194,12 @@ function applyView() {
   for (const pos of CLIP_PARTS) for (const m of G.parts.get(pos).meshes) {
     if (m.userData.cap) continue;
     const mat = m.material;
-    mat.clippingPlanes = view.section ? [cutPlane] : null;
+    mat.clippingPlanes = view.section && W.inPlace(pos) ? [cutPlane] : null;
     const housing = [1, 2, 23].includes(pos);
     mat.transparent = housing && view.xray && !view.section; mat.opacity = mat.transparent ? 0.18 : 1; mat.depthWrite = !mat.transparent;
     mat.needsUpdate = true;
   }
-  capMeshes.forEach(c => c.visible = view.section);
+  stencilMeshes.forEach(c => c.visible = view.section && W.inPlace(c.userData.capPos)); capPlane.visible = view.section;
   G.extras.visible = !view.section;
   G.oil.visible = W.oil.l > 0.005 && (view.section || view.xray);
   G.oil.material.clippingPlanes = view.section ? [cutPlane] : null; G.oil.material.needsUpdate = true;
@@ -241,7 +256,7 @@ function stepSpin(now) {
   if (ch.a) ang.A = ang.M;
   if (ch.b) ang.B -= w * dt * GEAR.z1 / GEAR.z2;
   if (ch.c) ang.C += w * dt * (GEAR.z1 / GEAR.z2) * (GEAR.z3 / GEAR.z4) + jerk * dt;
-  for (const [k, list] of Object.entries(GRP)) for (const pos of list) { const e = G.parts.get(pos); if (W.inPlace(pos)) e.spin.rotation.x = ang[k]; }
+  for (const [k, list] of Object.entries(GRP)) for (const pos of list) { const e = G.parts.get(pos); if (W.inPlace(pos) && !(pos === 35 && W.ps[36].loose)) e.spin.rotation.x = ang[k]; }
 }
 
 // ================================================================ Auswahl / Picking
@@ -255,7 +270,7 @@ function pick(ev) {
     for (let x = h.object; x; x = x.parent) if (!x.visible) return false;
     if (h.object.userData.cap || h.object.userData.noPick) return false;
     const pos = h.object.userData.pos;
-    if (view.section && CLIP_PARTS.includes(pos) && h.point.z > 0.002) return false;
+    if (view.section && CLIP_PARTS.includes(pos) && W.inPlace(pos) && h.point.z > 0.002) return false;
     return true;
   });
   if (!hits.length) return null;
@@ -291,6 +306,7 @@ function onPick(h) {
 }
 function quickAction(pos) {
   if (TOOL[tool].kind === 'check') return inspectAction(pos);
+  if (pos === 36 && W.inPlace(36) && (tool === 'inbus' && !W.ps[36].loose || tool === 'drehmo' && W.ps[36].loose)) return clampAction();
   if (tool === 'reiniger') return cleanAction(pos);
   if (W.isIn(pos)) doRemove(pos); else doInstall(pos);
 }
@@ -329,6 +345,11 @@ function inspectAction(pos, ctx = {}) {
   taskEvent('inspect', { pos: p, tool, level: r.level });
   refreshAll(false);
 }
+function clampAction() {
+  const ok = W.ps[36].loose ? W.tighten36(tool) : W.loosen36(tool);
+  if (ok) toast(W.ps[36].loose ? '🔓 Spannschrauben gelöst – jetzt lässt sich die Riemenscheibe abnehmen.' : '🔒 Spannelement angezogen.', 'info');
+  refreshAll(false);
+}
 function cleanAction(pos) { if (W.clean(pos)) taskEvent('clean', { pos }); refreshAll(false); }
 function showResult(pos, r) {
   select(pos, true);
@@ -364,9 +385,11 @@ function renderInspector() {
   if (s.dirty) chips.push(['dirty', 'ölverschmiert']);
   if (s.damaged) chips.push(['bad', 'beschädigt']);
   if (s.found && s.defect) chips.push(['bad', 'Befund!']);
+  if (pos === 36 && placed) chips.push(W.ps[36].loose ? ['out', 'Schrauben gelöst'] : ['in', 'gespannt']);
   $('#inspector-chips').innerHTML = chips.map(([k, l]) => `<span class="chip ${k}">${l}</span>`).join('');
   const acts = [];
   const tn = `${t.icon} ${t.name}`;
+  if (pos === 36 && placed) acts.push(W.ps[36].loose ? `<button class="act-btn" data-a="tight">🔒 Spannschrauben anziehen <small>mit ${esc(tn)}</small></button>` : `<button class="act-btn" data-a="loose">🔓 Spannschrauben lösen <small>mit ${esc(tn)}</small></button>`);
   if (!p.fixed) {
     if (inn) { const c = W.canRemove(pos); acts.push(`<button class="act-btn ${c.ok ? '' : 'dim'}" data-a="out" title="${esc(c.ok ? '' : c.why)}">⬆ Ausbauen <small>mit ${esc(tn)}</small></button>`); }
     else { const c = W.canInstall(pos); acts.push(`<button class="act-btn ${c.ok ? '' : 'dim'}" data-a="in" title="${esc(c.ok ? '' : c.why)}">⬇ Einbauen <small>mit ${esc(tn)}</small></button>`); }
@@ -377,6 +400,7 @@ function renderInspector() {
   $('#inspector-actions').querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
     const a = b.dataset.a;
     if (a === 'out') doRemove(pos); else if (a === 'in') doInstall(pos);
+    else if (a === 'loose' || a === 'tight') clampAction();
     else if (a === 'check') inspectAction(pos);
     else if (a === 'clean') cleanAction(pos);
     else if (a === 'new') { if (W.replace(pos)) taskEvent('replace', { pos }); refreshAll(false); }
@@ -570,11 +594,11 @@ function renderFlange() {
 $('#flange-undo').onclick = () => { flangePick.pop(); renderFlange(); };
 $('#flange-form').onsubmit = (e) => {
   e.preventDefault();
-  if (flangePick.length < 8) return toast('Bitte alle 8 Schrauben in deiner Reihenfolge anklicken.', 'warn');
+  if (flangePick.length < SCREW_POS.length) return toast('Bitte alle 6 Schrauben in deiner Reihenfolge anklicken.', 'warn');
   const ma = parseFloat(e.target.ma.value.replace(',', '.'));
   const angle = (i) => Math.atan2(SCREW_POS[i].y - FC.y, SCREW_POS[i].z - FC.z);
   let cross = true;
-  for (let k = 1; k < 8; k++) { let d = Math.abs(angle(flangePick[k]) - angle(flangePick[k - 1])); if (d > Math.PI) d = 2 * Math.PI - d; if (d < Math.PI * 0.55) cross = false; }
+  for (let k = 1; k < flangePick.length; k++) { let d = Math.abs(angle(flangePick[k]) - angle(flangePick[k - 1])); if (d > Math.PI) d = 2 * Math.PI - d; if (d < Math.PI * 0.5) cross = false; }
   const torqueOk = ma >= 7.5 && ma <= 9.5;
   if (ma > 12) { toast('⚠ Viel zu hoch! Die Schrauben werden über die Streckgrenze gedehnt.', 'warn'); }
   const ok = cross && torqueOk;
