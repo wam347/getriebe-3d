@@ -21,7 +21,7 @@ T = [
 ('🛢 Auffangwanne','🛢 Drip tray','🛢 Піддон для масла','🛢 Yağ toplama kabı'),('🥽 PSA anlegen','🥽 Put on PPE','🥽 Одягнути ЗІЗ','🥽 KKD giy'),('🥽 PSA angelegt','🥽 PPE on','🥽 ЗІЗ одягнено','🥽 KKD giyildi'),
 ('▶ Probelauf starten','▶ Start test run','▶ Пробний пуск','▶ Deneme çalıştırması'),('■ Probelauf beenden','■ Stop test run','■ Зупинити пробний пуск','■ Denemeyi bitir'),
 ('Öl','Oil','Масло','Yağ'),('Zustand','Status','Стан','Durum'),('Übungsstand','Practice setup','Стан для вправ','Alıştırma durumu'),
-('🛢 Öl einfüllen …','🛢 Fill oil …','🛢 Залити масло …','🛢 Yağ doldur …'),('⬇ Überschüssiges Öl ablassen','⬇ Drain excess oil','⬇ Злити зайве масло','⬇ Fazla yağı boşalt'),
+('🛢 Öl einfüllen …','🛢 Fill oil …','🛢 Залити масло …','🛢 Yağ doldur …'),('⬇ Öl ablassen','⬇ Drain oil','⬇ Злити масло','⬇ Yağı boşalt'),
 ('⟲ Getriebe komplett','⟲ Gearbox assembled','⟲ Редуктор зібраний','⟲ Dişli kutusu komple'),('⟲ Alles zerlegt','⟲ All disassembled','⟲ Усе розібрано','⟲ Tamamen sökülmüş'),
 # Info-Fenster
 ('⬆ Ausbauen','⬆ Remove','⬆ Демонтувати','⬆ Sök'),('⬇ Einbauen','⬇ Install','⬇ Встановити','⬇ Tak'),('🔍 Prüfen','🔍 Inspect','🔍 Перевірити','🔍 Kontrol et'),

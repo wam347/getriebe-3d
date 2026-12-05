@@ -95,8 +95,8 @@ export const SCENARIOS = [
       finalTask,
     ],
     goal: (w) => oilOk(w) && w.probeOk(),
-    hints: ['Miss im Probelauf die Temperatur (🌡) und sieh ins Schauglas (👁 auf das Gehäuse).', 'Zu viel Öl: Die Zahnräder tauchen zu tief ein und „planschen“ – das erzeugt Wärme und Schaum.', 'Freischalten, Auffangwanne, dann im Reiter „System“ „Überschüssiges Öl ablassen“ – bis zur Schauglas-Mitte (0,35 l).'],
-    solution: 'Das Getriebe war mit ca. 0,8 l statt 0,35 l überfüllt (Planschverluste). Überschüssiges Öl in die Auffangwanne ablassen, bis der Ölstand in der Mitte des Schauglases steht, Probelauf.',
+    hints: ['Miss im Probelauf die Temperatur (🌡) und sieh ins Schauglas (👁 auf das Gehäuse).', 'Zu viel Öl: Die Zahnräder tauchen zu tief ein und „planschen“ – das erzeugt Wärme und Schaum.', 'Freischalten, Auffangwanne unterstellen, Verschlussschraube Pos. 32 herausdrehen – erst dann läuft das Öl ab. Schraube mit neuem Dichtring Pos. 33 eindrehen, die Menge vom Typenschild (0,35 l) neu einfüllen.'],
+    solution: 'Das Getriebe war mit ca. 0,8 l statt 0,35 l überfüllt (Planschverluste). Auffangwanne unterstellen, Verschlussschraube Pos. 32 herausdrehen und das Öl ablassen, Schraube mit neuem Dichtring wieder eindrehen, 0,35 l CLP 220 einfüllen (Ölstand Mitte Schauglas), Probelauf.',
   },
   {
     id: 'flach', level: 2, title: 'Öl an der Trennfuge', start: { defects: { 23: { kind: 'leak', find: [

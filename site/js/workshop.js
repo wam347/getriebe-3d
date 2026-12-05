@@ -269,6 +269,8 @@ export function createWorkshop({ onChange = () => { }, toast = () => { }, onAct 
   }
   function drainSome(liters) { // überschüssiges Öl ablassen (Verschlussschraube kurz öffnen)
     if (!flags.lock) { err('⚠ Erst freischalten und sichern.'); return false; }
+    if (isIn(32)) { err('Öl kann erst abgelassen werden, wenn die Verschlussschraube (Pos. 32) herausgedreht ist – vorher Auffangwanne unterstellen.'); return false; }
+    if (oil.l < 0.005) { toast('Das Öl ist bereits vollständig abgelassen.', 'info'); return false; }
     if (!flags.wanne) { flags.spill = true; flags.spills++; err('🛢 Ohne Auffangwanne läuft das Öl auf die Werkbank!'); }
     oil.l = Math.max(0, oil.l - liters);
     addPlan('dem', `Überschüssiges Öl ablassen (${fmtNum(liters)} l)`, ['ring'], flags.wanne ? 'in Auffangwanne' : 'ausgelaufen!');

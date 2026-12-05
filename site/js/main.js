@@ -511,6 +511,8 @@ $('#oil-form').onsubmit = (e) => {
   refreshAll(false);
 };
 $('#btn-drain').onclick = () => {
+  if (W.isIn(32)) { toast('Öl kann erst abgelassen werden, wenn die Verschlussschraube (Pos. 32) herausgedreht ist. Auffangwanne unterstellen, dann Pos. 32 ausbauen – das Öl läuft dabei vollständig ab. Zu viel eingefüllt? Ablassen und die richtige Menge neu einfüllen.', 'warn'); select(32); return; }
+  if (W.oil.l < 0.005) return toast('Das Öl ist bereits vollständig abgelassen (Verschlussschraube Pos. 32 ist offen).', 'info');
   const v = prompt('Wie viel Öl ablassen (in Liter)?', W.oil.l > 0.36 ? fmtNum(W.oil.l - 0.35) : '0,05'); if (v == null) return;
   const l = parseFloat(String(v).replace(',', '.')); if (!(l > 0)) return;
   W.drainSome(Math.min(l, W.oil.l)); refreshAll(false);
