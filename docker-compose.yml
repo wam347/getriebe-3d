@@ -16,7 +16,7 @@ services:
       # Automatische tägliche Sicherungen: so viele Tage aufheben
       - BACKUP_KEEP=14
     volumes:
-      - getriebe3d-data:/data   # Datenbank (Konten, Ergebnisse) und Unterlagen bleiben bei Updates erhalten
+      - getriebe3d-data:/data   # Datenbank ( Konten, Ergebnisse) und Unterlagen bleiben bei Updates erhalten
     restart: unless-stopped
 
 volumes:
