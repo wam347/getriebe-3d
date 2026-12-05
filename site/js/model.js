@@ -116,6 +116,7 @@ function gear({ m: mod, z, beta = 0, hand = 1, x0, x1, bore = 0, key = null, pha
     }
   }
   s.closePath();
+  let holePath = null;
   if (bore) {
     const h = new THREE.Path();
     if (key) { // Bohrung mit Nabennut oben (+Y)
@@ -125,7 +126,7 @@ function gear({ m: mod, z, beta = 0, hand = 1, x0, x1, bore = 0, key = null, pha
       pts.push(new THREE.Vector2(b, top), new THREE.Vector2(-b, top));
       h.setFromPoints(pts);
     } else h.absarc(0, 0, bore / 2, 0, TAU, true);
-    s.holes.push(h);
+    holePath = h; if (beta) s.holes.push(h); // geradverzahnt: Bohrung per CSG (Triangulierung mit vielen Zähnen unzuverlässig)
   }
   const depth = x1 - x0, steps = beta ? 12 : 1;
   const g = new THREE.ExtrudeGeometry(s, { depth, steps, bevelEnabled: false, curveSegments: 20 });
@@ -140,8 +141,14 @@ function gear({ m: mod, z, beta = 0, hand = 1, x0, x1, bore = 0, key = null, pha
   }
   // shape (X,Y) → Welt (z = X, y = Y), Extrusion Z → Welt x
   g.rotateY(-Math.PI / 2); g.translate(x1, 0, 0);
-  g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, mat);
+  let geo = g;
+  if (holePath && !beta) {
+    const tool = new THREE.ExtrudeGeometry(new THREE.Shape(holePath.getPoints(48)), { depth: depth + 2, bevelEnabled: false });
+    tool.translate(0, 0, -1); tool.rotateY(-Math.PI / 2); tool.translate(x1, 0, 0);
+    geo = cut(g, tool);
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
   return mesh;
 }
 /** Passfeder Form A (rundstirnig) b × h × l, liegt oben auf der Welle */
