@@ -57,7 +57,8 @@ const S = 0.01; // mm → Szene
 
 // Schnittebene (vordere Hälfte weg) und Schnittflächen-Färbung
 const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
-const CLIP_PARTS = [1, 2, 23, 28, 29, 31, 32, 33, 38];
+const OUTER_PARTS = [1, 2, 3, 5, 21, 23, 28, 32, 34, 35, 36, 38];
+const CLIP_PARTS = [1, 2, 23, 28, 29, 31, 32, 33];
 // Geschlossene Schnittflächen mit Stencil-Verfahren: Rück-/Vorderseiten der Gehäuseteile zählen im Stencil-Puffer,
 // danach wird die Schnittebene nur dort (schraffiert) gezeichnet, wo Material liegt – auch bei überlappenden Teilen.
 const CAP_PARTS = [1, 2, 23];
@@ -86,7 +87,7 @@ G.root.add(capPlane);
 // ================================================================ Werkstatt
 const slots = new Map(); // oberste ausgebaute Baugruppe → Platz auf der Werkbank
 const W = createWorkshop({ onChange: wsChanged, toast: (m, k) => toast(m, k), onAct: (t) => { scenarioEvent('act', t); } });
-const view = { section: false, xray: false, explode: 0, labels: false, rotate: false, motor: true };
+const view = { section: false, xray: false, explode: 0, labels: false, names: false, rotate: false, motor: true };
 let sel = null;          // ausgewählte Pos.
 let hover = null;
 let tool = 'hand';
@@ -148,11 +149,11 @@ function explodeVec(e) {
   const rz = [4, 7, 13, 14, 16, 18, 25].includes(e.pos);
   if (deckel) v.x = 120 + Math.max(0, c.x) * 0.9;
   else if (ab) v.x = -40 + Math.min(0, c.x + 30) * 1.0;
-  else if (rz) { v.x = 40 + (c.x + 30) * 1.1; v.y = -60; v.z = 150; }
+  else if (rz) { v.x = 40 + (c.x + 30) * 1.1; v.y = 95; v.z = 110; } // nach vorne oben in die Luft
   else v.x = c.x * 0.5;
   if ([28, 29].includes(e.pos)) v.x += 60;
   if ([25, 26, 27, 30, 37].includes(e.pos)) v.y += 40;
-  if ([32, 33].includes(e.pos)) { v.x = 0; v.z = e.pos === 33 ? 30 : 45; }
+  if ([32, 33].includes(e.pos)) { v.x = 0; v.y = 30; v.z = e.pos === 33 ? 30 : 45; }
   if (e.pos === 38) v.y = 50;
   if (e.pos === 23) v.x = 60;
   return v;
@@ -202,19 +203,46 @@ function applyView() {
   stencilMeshes.forEach(c => c.visible = view.section && W.inPlace(c.userData.capPos)); capPlane.visible = view.section;
   G.extras.visible = !view.section;
   G.oil.visible = false; // Ölstand wird nur im Schauglas und in der Anzeige gezeigt
-  G.motor.visible = view.motor;
+  G.motor.visible = view.motor; G.motor.position.x = view.explode * 300; // Motor rückt bei der Explosion mit weg
   document.querySelectorAll('[data-toggle]').forEach(b => b.classList.toggle('active', b.dataset.toggle === 'side' ? $('#side').classList.contains('open') : b.dataset.toggle === 'explode' ? view.explode > 0 : !!view[b.dataset.toggle]));
   $('#explode-slider').hidden = !(view.explode > 0);
-  labelRenderer.domElement.classList.toggle('hidden', !view.labels);
+  labelRenderer.domElement.classList.toggle('hidden', !view.labels && !view.names);
+  for (const e of G.parts.values()) if (e.label) {
+    const d = e.label.element, want = view.names ? (view.labels ? e.pos + ' · ' : '') + P[e.pos].name : String(e.pos);
+    if (d.textContent !== want) d.textContent = want;
+    d.classList.toggle('named', view.names);
+    // Namen: im zusammengebauten Zustand nur außen sichtbare Teile beschriften (sonst überlagern sich die Schilder)
+    const inner = view.names && !(view.explode > 0 || view.section || view.xray) && W.inPlace(e.pos) && !OUTER_PARTS.includes(e.pos);
+    e.label.visible = !inner;
+  }
 }
 // Hervorhebung
 const HL = { sel: new THREE.Color(0x38bdf8), hover: new THREE.Color(0x7dd3fc), flow: new THREE.Color(0xf59e0b), ok: new THREE.Color(0x22c55e), bad: new THREE.Color(0xef4444) };
 const glow = new Map(); // pos → {color, k}
 function setGlow(pos, color, k = 0.45) { if (color) glow.set(pos, { color, k }); else glow.delete(pos); }
+// Leucht-Überzug für den Kraftfluss: durch alle anderen Bauteile hindurch sichtbar
+const glowMat = (pos) => new THREE.MeshBasicMaterial({ color: HL.flow, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false });
+function glowOverlay(e) {
+  if (e.overlay) return e.overlay;
+  const mat = glowMat(); e.overlay = { mat, meshes: [] };
+  for (const m of e.meshes) {
+    const o = new THREE.Mesh(m.geometry, mat); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale);
+    o.renderOrder = 20; o.userData.cap = true; o.userData.noPick = true; o.raycast = () => {}; o.visible = false; m.parent.add(o); e.overlay.meshes.push(o);
+  }
+  return e.overlay;
+}
 function paintHighlights() {
+  const now = performance.now(), pulse = 0.5 + 0.5 * Math.sin(now / 180);
   for (const e of G.parts.values()) {
+    const fg = (flowRun || flowQuiz) && glow.get(e.pos);
+    if (fg || e.overlay) {
+      const ov = glowOverlay(e), on = !!fg && W.inPlace(e.pos);
+      ov.meshes.forEach(o => o.visible = on);
+      if (on) { const cur = fg.k >= 0.5; ov.mat.color.copy(fg.color); ov.mat.opacity = cur ? 0.35 + 0.4 * pulse : 0.2; }
+    }
     let c = null, k = 0;
     if (glow.has(e.pos)) ({ color: c, k } = glow.get(e.pos));
+    if (c && flowRun && k >= 0.5) k = 0.6 + 0.6 * pulse;
     if (e.pos === sel) { c = HL.sel; k = 0.35; }
     else if (e.pos === hover && !c) { c = HL.hover; k = 0.18; }
     for (const m of e.meshes) {
@@ -892,7 +920,8 @@ function refreshAll(animate = true) {
   if (!streamAnim) G.tray.traverse(o => { if (o.userData.trayOil) { o.visible = W.flags.wanne && W.flags.drained; o.scale.setScalar(1); } });
   // Defekt-Optik
   const r6 = G.parts.get(6); r6.gearOk.visible = W.ps[6].defect?.kind !== 'broken'; r6.gearBroken.visible = !r6.gearOk.visible;
-  const sp = G.parts.get(34).spider; sp.material.color.set(W.ps[34].defect?.kind === 'spider' ? 0x8a6a1c : 0xf2c014); sp.scale.setScalar(W.ps[34].defect?.kind === 'spider' ? 0.92 : 1);
+  G.parts.get(34).holeDisk.visible = !W.inPlace(37); // Gewindebohrung sichtbar, wenn der Gewindestift raus ist
+  const sp = G.parts.get(34).spider; const spBad = W.ps[34].defect?.kind === 'spider'; sp.material.color.set(spBad ? 0x6e5a4a : 0xb9adc9); sp.scale.set(1, spBad ? 0.92 : 1, spBad ? 0.92 : 1);
   applyView();
   renderWorkPanel(); renderInspector();
   if (!$('#side .tab-page[data-page="plan"]').hidden) renderPlan();
@@ -927,7 +956,7 @@ document.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('clic
   if (k === 'rotate') controls.autoRotate = view.rotate;
   applyView();
 }));
-$('#explode-range').oninput = (e) => { view.explode = +e.target.value / 100; updateTargets(); };
+$('#explode-range').oninput = (e) => { view.explode = +e.target.value / 100; updateTargets(); applyView(); };
 controls.autoRotateSpeed = 0.8;
 
 addEventListener('keydown', (e) => {
@@ -938,6 +967,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'x') document.querySelector('[data-toggle="xray"]').click();
   else if (k === 'e') document.querySelector('[data-toggle="explode"]').click();
   else if (k === 'l') document.querySelector('[data-toggle="labels"]').click();
+  else if (k === 'n') document.querySelector('[data-toggle="names"]').click();
   else if (k === 'r') document.querySelector('[data-toggle="rotate"]').click();
   else if (k === 'home') $('#btn-overview').click();
   else if (k === 'p') toggleProbe();
@@ -1048,6 +1078,6 @@ taskBoard.load(); window.__tasks = taskBoard;
 applyLocks();
 initMobile({ onDoubleTap: (e) => { const h = pick(e); if (h?.object.userData.pos) quickAction(h.object.userData.pos); } });
 initI18n();
-window.__gt = { W, G, view, select, startScenario, SCENARIOS, flyTo, camera, controls, refreshAll, toggleProbe, doRemove, setTool: (t) => { tool = t; renderDock(); } };
+window.__gt = { W, G, view, select, startScenario, SCENARIOS, flyTo, camera, controls, refreshAll, toggleProbe, doRemove, startFlow, setTool: (t) => { tool = t; renderDock(); } };
 // Offline-Betrieb (nur über https oder localhost)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });

@@ -135,3 +135,4 @@ body.ui-phone #side { bottom: 64px; }
 .spill-box small{opacity:.75}
 .spill-box[hidden]{display:none}
 .spill-box .ws-tog:disabled{opacity:.4;cursor:not-allowed}
+.pos-label.named { font-weight: 600; font-size: 11px; white-space: nowrap; border-radius: 8px; padding: 0 7px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }

@@ -11,7 +11,7 @@ for l in out:
 T = [
 # Bereiche / Leisten
 ('Werkstatt','Workshop','Майстерня','Atölye'),('Kraftfluss','Power flow','Потік потужності','Güç akışı'),('Rechner','Calculator','Калькулятор','Hesaplayıcı'),
-('Unterlagen','Documents','Документи','Belgeler'),('Schnitt','Section','Розріз','Kesit'),('Röntgen','X-ray','Рентген','Röntgen'),('Pos.','Item no.','Поз.','Poz.'),
+('Unterlagen','Documents','Документи','Belgeler'),('Schnitt','Section','Розріз','Kesit'),('Röntgen','X-ray','Рентген','Röntgen'),('Pos.','Item no.','Поз.','Poz.'),('Namen','Names','Назви','Adlar'),
 ('Motor','Motor','Двигун','Motor'),('Ansicht','View','Вигляд','Görünüm'),('Ablage','Bench','Стіл','Tezgâh'),
 ('🔧 Werkstatt','🔧 Workshop','🔧 Майстерня','🔧 Atölye'),('🎓 Aufträge','🎓 Jobs','🎓 Завдання','🎓 Görevler'),('📋 Teile','📋 Parts','📋 Деталі','📋 Parçalar'),
 ('🗒 Plan','🗒 Plan','🗒 План','🗒 Plan'),('✅ Lernpfad','✅ Learning path','✅ Навчальний шлях','✅ Öğrenme yolu'),

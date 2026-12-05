@@ -26,7 +26,7 @@ const MAT = {
   zinc: { color: 0xb7bcc0, roughness: 0.4, metalness: 0.8 },
   copper: { color: 0xc06a3b, roughness: 0.3, metalness: 0.9 },
   alu: { color: 0xd7dade, roughness: 0.35, metalness: 0.75 },
-  spider: { color: 0xf2c014, roughness: 0.6, metalness: 0.0 },
+  spider: { color: 0xb9adc9, roughness: 0.75, metalness: 0.0 },
   cast: { color: 0x55595f, roughness: 0.7, metalness: 0.4 },
   gasket: { color: 0x9aa58a, roughness: 0.9, metalness: 0.0 },
   oil: { color: 0xb7791f, roughness: 0.1, metalness: 0.0, transparent: true, opacity: 0.55 },
@@ -236,6 +236,34 @@ function threadBore(r, x0, x1, pitch = 1.5) {
 /** Lathe-Mesh mit Achse Y bzw. Z (statt X) */
 const toY = (mesh) => { mesh.geometry.rotateZ(Math.PI / 2); return mesh; };
 const toZ = (mesh) => { mesh.geometry.rotateY(-Math.PI / 2); return mesh; };
+/** Rotex-Klaue (Sektor zwischen zwei Zahnkranz-Nocken) bei Winkel a */
+function clawShape(a) {
+  const s = new THREE.Shape(), h = 0.43; // halber Öffnungswinkel
+  s.absarc(0, 0, 20, a - h, a + h, false); s.absarc(0, 0, 12.6, a + h * 0.82, a - h * 0.82, true); s.closePath(); return s;
+}
+/** Rotex-Zahnkranz: Kreuz mit 4 gerundeten Nocken, Mittelring und kleinen Noppen */
+function spiderMesh(x0, x1, mat) {
+  const s = new THREE.Shape(), w = 5.2, R = 19, rc = 4.2, ri = 12;
+  const u0 = Math.sqrt(ri * ri - w * w);
+  const P = (a, u, v) => [Math.cos(a) * u - Math.sin(a) * v, Math.sin(a) * u + Math.cos(a) * v];
+  let first = true;
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + k * Math.PI / 2;
+    const pts = [[u0, -w], [R - rc, -w]];
+    for (let i = 0; i <= 8; i++) { const t = -Math.PI / 2 + i / 8 * Math.PI / 2; pts.push([R - rc + Math.cos(t) * rc, -w + rc + Math.sin(t) * rc]); }
+    for (let i = 0; i <= 8; i++) { const t = i / 8 * Math.PI / 2; pts.push([R - rc + Math.cos(t) * rc, w - rc + Math.sin(t) * rc]); }
+    pts.push([u0, w]);
+    for (const [u, v] of pts) { const [x, y] = P(a, u, v); if (first) { s.moveTo(x, y); first = false; } else s.lineTo(x, y); }
+    const aEnd = a + Math.atan2(w, u0), aNext = a + Math.PI / 2 - Math.atan2(w, u0);
+    for (let i = 1; i < 8; i++) { const t = aEnd + (aNext - aEnd) * i / 8; s.lineTo(Math.cos(t) * ri, Math.sin(t) * ri); }
+  }
+  s.closePath(); s.holes.push(circlePath(0, 0, 8.2));
+  const g = extrudeX(s, Math.min(x0, x1) + 0.8, Math.max(x0, x1) - 0.8, { bevelEnabled: true, bevelSize: 0.8, bevelThickness: 0.8, bevelSegments: 3, curveSegments: 12 });
+  const parts = [g.toNonIndexed()];
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; for (const x of [Math.min(x0, x1) - 0.4, Math.max(x0, x1) + 0.4]) { const n = new THREE.CylinderGeometry(1.3, 1.3, 1.2, 12); n.rotateZ(Math.PI / 2); n.translate(x, Math.sin(a) * 15, Math.cos(a) * 15); parts.push(n.toNonIndexed()); } }
+  const mg = mergeGeometries(parts); mg.computeVertexNormals();
+  return new THREE.Mesh(mg, mat);
+}
 function hexHead(sw, h, cx, cy, cz, axis, mat) {
   const g = new THREE.CylinderGeometry(sw / 2 / Math.cos(Math.PI / 6), sw / 2 / Math.cos(Math.PI / 6), h, 6);
   if (axis === 'x') g.rotateZ(Math.PI / 2);
@@ -300,12 +328,12 @@ export function buildGearbox() {
     g.add(prof([[-118, 31], [-108, 41.8], [-8.5, topY(-8.5)], [-8.5, topY(-8.5) - 7], [-110, 34]], -W_IN - 0.5, W_IN + 0.5, paint));
     g.add(prof([[-118, -95], [-8.5, -95], [-8.5, -87.5], [-118, -87.5]], -W_IN - 0.5, W_IN + 0.5, paint));
     // schräger Kammerboden (Ölsumpf an der Trennfuge) mit Kernaussparung darunter
-    g.add(prof([[-62, -63], [-8.5, floorY(-8.5)], [-8.5, -88], [-62, -88]], -W_IN - 0.5, W_IN + 0.5, paint));
+    g.add(prof([[-78, -70], [-62, -70], [-62, -63], [-8.5, floorY(-8.5)], [-8.5, -88], [-78, -88]], -W_IN - 0.5, W_IN + 0.5, paint));
     g.add(prof([[-110, -66], [-77, -66], [-77, -58], [-110, -58]], -W_IN - 0.5, W_IN + 0.5, paint)); // Rippe zwischen den Kernaussparungen
     const lw = new THREE.Shape(); roundRect(lw, -W_IN - 0.5, -95, W_IN + 0.5, 34, 3); lw.holes.push(circlePath(0, 0, 26));
     g.add(slab(lw, -118, -110, paint));
     // Lagerwand W1 (Abtriebslager rechts + Ritzelwellenlager links), unten in den schrägen Boden übergehend
-    const w1 = new THREE.Shape(); roundRect(w1, -W_IN - 0.5, -70, W_IN + 0.5, 36, 2); w1.holes.push(circlePath(0, 0, 26)); w1.holes.push(circlePath(0, -45, 20));
+    const w1 = new THREE.Shape(); roundRect(w1, -W_IN - 0.5, -70, W_IN + 0.5, 36, 2); w1.holes.push(circlePath(0, 0, 26)); w1.holes.push(circlePath(0, -45, 16));
     g.add(slab(w1, -78, -62, paint));
     // Lagernabe W2 für das Ritzelwellenlager an der Trennfuge (Rippe vom Boden)
     g.add(lathe([[20, -37], [25.5, -37], [25.5, -21], [20, -21], [20, -37]], paint, 64).translateY(-45));
@@ -360,7 +388,7 @@ export function buildGearbox() {
     const paint = m('paint'), mach = m('machined');
     const s = outline(FLG); s.holes.push(circlePath(0, 0, 23.5)); for (const p of [...SCREW_POS, ...PIN_POS]) s.holes.push(circlePath(p.z, p.y, 3.3));
     g.add(slab(s, 0.6, 7, mach));
-    g.add(lathe([[23.5, 7], [55, 7], [38, 62], [26, 62], [26, 74], [17.5, 74], [17.5, 64.5], [23.5, 64.5], [23.5, 48], [38.6, 44], [46.9, 17], [23.5, 17], [23.5, 7]], paint, 72));
+    g.add(lathe([[23.5, 7], [55, 7], [40, 56], [31.5, 60], [31.5, 74], [13, 74], [13, 72], [23.5, 72], [23.5, 48], [38.6, 44], [46.9, 17], [23.5, 17], [23.5, 7]], paint, 72));
     // Gewindebohrungen für Abdrück-/Aufhängeschrauben wie in der Zeichnung angedeutet
     return { paint, mach };
   }, { clip: true });
@@ -389,32 +417,26 @@ export function buildGearbox() {
   add(10, 'A', (g) => { g.add(tube(10, 14, 17, 48, m('steel'))); });
   add(19, null, (g) => { const k = M(); g.add(bearing(20, 47, 14, 55, k, true)); return { mats: k }; });
   add(15, null, (g) => { g.add(circlip(62.3, 21.5, 25, 1.75, m('blackOx'), true)); });
-  add(22, 'A', (g) => { const k = M(); g.add(rwdr(20, 35, 7, 64.5, -1, { ...k, rubber: m('rubber') })); });
+  add(22, 'A', (g) => { const k = M(); g.add(rwdr(20, 47, 7, 64.6, -1, { ...k, rubber: m('rubber') })); });
   // Pos. 26 Passfeder Kupplung (Welle Ø16, t1 = 3)
   add(26, 'A', (g) => { g.add(keyMesh(5, 5, 25, 119, 5, m('steel'))); });
   // Pos. 34 Rotex-Nabe mit Zahnkranz
   add(34, 'A', (g) => {
-    const alu = m('alu'), sp = m('spider');
+    const alu = m('alu', { color: 0x9aa3ad, roughness: 0.45 }), sp = m('spider');
     g.add(lathe(mir([[8, -150], [20, -150], [20, -122], [19, -120.5], [8, -120.5], [8, -150]]), alu, 48));
-    for (let k = 0; k < 3; k++) { // Klauen
-      const a = k / 3 * TAU;
-      const s = new THREE.Shape(); s.absarc(0, 0, 20, a - 0.42, a + 0.42, false); s.absarc(0, 0, 10, a + 0.42, a - 0.42, true);
-      g.add(new THREE.Mesh(extrudeX(s, MX(-150), MX(-162)), alu));
-    }
-    const spider = new THREE.Shape(); // Zahnkranz (Stern mit 6 Zähnen)
-    for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, r = k % 2 ? 19 : 12; const px = Math.cos(a) * r, py = Math.sin(a) * r; if (!k) spider.moveTo(px, py); else spider.lineTo(px, py); }
-    spider.closePath(); spider.holes.push(circlePath(0, 0, 8));
-    const sg = extrudeX(spider, MX(-150.5), MX(-163.5), { bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, bevelSegments: 1 });
-    sg.rotateX(Math.PI / 6);
-    const spm = new THREE.Mesh(sg, sp); g.add(spm);
-    return { spider: spm };
+    for (const a of [0, Math.PI]) g.add(new THREE.Mesh(extrudeX(clawShape(a), MX(-150), MX(-162)), alu)); // 2 Klauen
+    const spm = spiderMesh(MX(-150.5), MX(-163.5), sp); g.add(spm);
+    // radiale Gewindebohrung M6 für den Gewindestift Pos. 37
+    const hb = toY(threadBore(3, 12, 20.3, 1)); hb.position.x = MX(-135); g.add(hb);
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.8, 20), DARK); hd.position.set(MX(-135), 19.8, 0); g.add(hd);
+    return { spider: spm, holeDisk: hd };
   });
   add(37, 'A', (g) => { g.add(setScrew(6, 8, MX(-135), 20, m('blackOx'))); });
 
   // ---------------- Ritzelwelle (Achse B)
   add(4, 'B', (g) => {
     const st = m('gearHard');
-    g.add(lathe([[0, -75], [8, -75], [8.5, -74.5], [8.5, -62], [10, -61.5], [10, -37], [8.5, -36.5], [8.5, -1.1], [8, -0.6], [0, -0.6]], st).translateY(-45));
+    g.add(lathe([[0, -75], [7, -75], [7.5, -74.5], [7.5, -62.5], [10, -62], [10, -37], [8.5, -36.5], [8.5, -1.1], [8, -0.6], [0, -0.6]], st).translateY(-45));
     g.add(gear({ m: GEAR.mn2, z: GEAR.z3, beta: GEAR.beta, hand: 1, x0: -61, x1: -37, bore: 0, phase: Math.PI / 2, mat: st }).translateY(-45));
     const dm = new THREE.Mesh(new THREE.CircleGeometry(2, 20), new THREE.MeshStandardMaterial({ color: 0x111111 })); dm.rotation.y = Math.PI / 2; dm.position.set(-0.5, -45, 0); g.add(dm);
     g.add(keyMesh(4.6, 3.03, 9.6, -12.8, 5.5, m('slot')).translateY(-45)); // Passfedernut für Pos. 25
@@ -424,7 +446,7 @@ export function buildGearbox() {
   add(16, 'B', (g) => { g.add(circlip(-1.6, 8, 10.6, 1, m('blackOx')).translateY(-45)); });
   add(18, null, (g) => { g.add(circlip(-23.8, 18.4, 21.6, 1.75, m('blackOx'), true).translateY(-45)); });
   add(14, null, (g) => { const k = M(); const b = bearing(17, 40, 12, -30, k, false); b.position.y = -45; g.add(b); return { mats: k }; });
-  add(13, null, (g) => { const k = M(); const b = bearing(17, 40, 12, -68, k, false); b.position.y = -45; g.add(b); return { mats: k }; });
+  add(13, null, (g) => { const k = M(); const b = bearing(15, 32, 9, -68, k, false); b.position.y = -45; g.add(b); return { mats: k }; });
 
   // ---------------- Abtriebswelle (Achse A, links)
   add(3, 'A', (g) => {
@@ -507,8 +529,8 @@ export function buildGearbox() {
     const box = new THREE.BoxGeometry(50, 22, 44); box.translate(MX(-250), 66, 0); motor.add(new THREE.Mesh(box, mm));
     const foot = new THREE.BoxGeometry(110, 12, 120); foot.translate(MX(-265), -99, 0); motor.add(new THREE.Mesh(foot, mm));
     const leg = new THREE.BoxGeometry(90, 42, 70); leg.translate(MX(-265), -72, 0); motor.add(new THREE.Mesh(leg, mm));
-    const hub = m('alu'); motor.add(lathe(mir([[0, -186], [20, -186], [20, -164], [0, -164]]), hub, 40));
-    for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + Math.PI / 3; const s = new THREE.Shape(); s.absarc(0, 0, 20, a - 0.42, a + 0.42, false); s.absarc(0, 0, 10, a + 0.42, a - 0.42, true); motor.add(new THREE.Mesh(extrudeX(s, MX(-152), MX(-164)), hub)); }
+    const hub = m('alu', { color: 0x9aa3ad, roughness: 0.45 }); motor.add(lathe(mir([[0, -186], [20, -186], [20, -164], [0, -164]]), hub, 40));
+    for (const a of [Math.PI / 2, -Math.PI / 2]) motor.add(new THREE.Mesh(extrudeX(clawShape(a), MX(-152), MX(-164)), hub));
     motor.traverse(o => { if (o.isMesh) { o.userData.motor = true; o.castShadow = true; } });
   }
   const motorSpin = motor;
