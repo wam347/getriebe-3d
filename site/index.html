@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Getriebe 3D" />
+  <title>Getriebe 3D – Instandhaltung Stirnradgetriebe</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/getriebe.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="loader"><div class="spinner"></div><p>Getriebe wird montiert …</p></div>
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <header class="top glass">
+    <div class="status" id="status-box"><span class="status-led" id="power-led"></span><span id="system-status-text">BEREIT</span></div>
+    <h1>Stirnradgetriebe ST 2-45</h1>
+    <p>Instandhaltung: zerlegen, prüfen, montieren, Störungen finden</p>
+    <div id="account"></div>
+    <div class="top-links"><a href="lehrer.html" class="t-link">Lehrer-Ansicht</a><label class="lang-l no-tl" title="Sprache · Language · Мова · Dil">🌐 <select id="lang" class="lang-sel"></select></label></div>
+  </header>
+
+  <nav id="areas" class="glass">
+    <button data-area="work" class="on"><span class="ic">🔧</span> Werkstatt</button>
+    <button data-area="flow"><span class="ic">⚡</span> Kraftfluss</button>
+    <button data-area="calc"><span class="ic">🧮</span> Rechner</button>
+    <button data-area="lex"><span class="ic">📖</span> Lexikon</button>
+    <button data-area="quiz" id="btn-quiz"><span class="ic">🧠</span> Quiz</button>
+    <button data-area="scores" id="btn-scores"><span class="ic">🏆</span> Bestenliste</button>
+    <button data-area="docs"><span class="ic">📄</span> Unterlagen</button>
+  </nav>
+
+  <!-- Seitenleiste -->
+  <section id="side" class="glass open">
+    <nav class="tabs">
+      <button class="tab active" data-tab="work">🔧 Werkstatt</button>
+      <button class="tab" data-tab="scen">🎓 Aufträge</button>
+      <button class="tab" data-tab="parts">📋 Teile</button>
+      <button class="tab" data-tab="plan">🗒 Plan</button>
+      <button class="tab" data-tab="tasks">✅ Lernpfad</button>
+    </nav>
+    <div class="tab-page" data-page="work">
+      <div class="ws-safety">
+        <button id="btn-lock" class="ws-tog" title="Hauptschalter aus, Vorhängeschloss und Warnschild">🔒 Freischalten &amp; sichern</button>
+        <button id="btn-wanne" class="ws-tog" title="Auffangwanne unter die Ölablassschraube stellen">🛢 Auffangwanne</button>
+        <button id="btn-psa" class="ws-tog" title="Schutzbrille und Schutzhandschuhe (für Kaltreiniger)">🥽 PSA anlegen</button>
+      </div>
+      <button id="btn-probe" class="power-btn">▶ Probelauf starten</button>
+      <h3>Öl</h3>
+      <div id="oil-box" class="oil-box"></div>
+      <div class="ws-row"><button id="btn-fill" class="wide-btn">🛢 Öl einfüllen …</button><button id="btn-drain" class="wide-btn">⬇ Überschüssiges Öl ablassen</button></div>
+      <h3>Zustand</h3>
+      <div id="ws-state" class="ws-state"></div>
+      <h3>Übungsstand</h3>
+      <div class="ws-row"><button id="btn-reset-in" class="wide-btn" title="Alles eingebaut, Öl drin">⟲ Getriebe komplett</button><button id="btn-reset-out" class="wide-btn" title="Alle Teile liegen auf der Werkbank">⟲ Alles zerlegt</button></div>
+      <p class="mini-note">Bedienung: Werkzeug unten wählen → Teil anklicken → im Info-Fenster ausbauen, einbauen oder prüfen. Doppelklick = Aktion mit dem gewählten Werkzeug.</p>
+    </div>
+    <div class="tab-page" data-page="scen" hidden>
+      <div id="scen-list"></div>
+      <div id="scen-active" hidden></div>
+    </div>
+    <div class="tab-page" data-page="parts" hidden>
+      <input id="parts-filter" class="parts-filter" placeholder="Suchen: Pos., Benennung, Norm …" />
+      <div id="parts-list"></div>
+    </div>
+    <div class="tab-page" data-page="plan" hidden>
+      <div class="plan-tabs"><button data-plan="dem" class="active">Demontageplan</button><button data-plan="mont">Montageplan</button><button data-plan="err">Fehler</button></div>
+      <div id="plan-body"></div>
+      <div class="ws-row"><button id="btn-plan-print" class="wide-btn">🖨 Drucken (A4)</button><button id="btn-plan-clear" class="wide-btn">✕ Leeren</button></div>
+    </div>
+    <div class="tab-page" data-page="tasks" hidden>
+      <p class="intro">Kleine Aufträge zu jedem Thema. Sie werden automatisch abgehakt, sobald du sie in der App erledigt hast.</p>
+      <div id="task-progress" class="tk-prog"></div>
+      <div id="task-list"></div>
+    </div>
+  </section>
+
+  <!-- Info-Fenster -->
+  <aside id="inspector" class="glass">
+    <div class="insp-head">
+      <div>
+        <div class="tag" id="inspector-tag">BAUTEIL</div>
+        <h2 id="inspector-title">–</h2>
+        <div class="sub" id="inspector-subtitle"></div>
+      </div>
+      <button class="close-btn" id="btn-close" title="Schließen (Esc)">✕</button>
+    </div>
+    <div id="inspector-actions"></div>
+    <div class="insp-body">
+      <div id="inspector-chips" class="chips"></div>
+      <div id="inspector-result"></div>
+      <p id="inspector-desc"></p>
+      <div id="specs-grid"></div>
+      <p id="inspector-tip" class="tip" hidden></p>
+    </div>
+  </aside>
+
+  <!-- Ablauf (Kraftfluss / Probelauf) -->
+  <section id="seq-banner" class="glass">
+    <div class="seq-top"><span id="seq-kind">KRAFTFLUSS</span><span id="seq-count"></span></div>
+    <div class="seq-progress"><div id="seq-bar"></div></div>
+    <h2 id="seq-title"></h2>
+    <p id="seq-desc"></p>
+    <div id="seq-msg" class="seq-msg"></div>
+    <div id="seq-extra"></div>
+    <div class="seq-ctrl">
+      <button id="seq-prev" title="Zurück (←)">⏮</button>
+      <button id="seq-play" title="Pause / Weiter">⏸</button>
+      <button id="seq-next" title="Weiter (→)">⏭</button>
+      <button id="seq-close" class="seq-close" title="Schließen">✕ <span class="sq-l">Schließen</span></button>
+    </div>
+  </section>
+
+  <!-- Lexikon -->
+  <section id="detail" hidden>
+    <header class="d-head">
+      <button id="d-back" class="d-btn">← Zurück zum 3D-Modell</button>
+      <button id="d-print" class="d-btn">🖨 Drucken</button>
+    </header>
+    <div class="d-body">
+      <nav id="d-nav"></nav>
+      <article id="d-article"></article>
+    </div>
+  </section>
+
+  <!-- Rechner -->
+  <section id="calc" class="modal" hidden>
+    <div class="modal-box wide glass">
+      <div class="modal-head"><h2>🧮 Rechner</h2><button class="close-btn" data-close="calc">✕</button></div>
+      <div id="calc-body"></div>
+    </div>
+  </section>
+
+  <!-- Öl einfüllen -->
+  <section id="oil-dlg" class="modal" hidden>
+    <div class="modal-box glass" style="max-width:480px">
+      <div class="modal-head"><h2>🛢 Öl einfüllen</h2><button class="close-btn" data-close="oil-dlg">✕</button></div>
+      <form id="oil-form" class="calc-form one">
+        <label>Ölsorte<select name="type"><option>CLP 100</option><option selected>CLP 220</option><option>CLP 460</option><option>HLP 46</option><option>Motoröl 10W-40</option></select></label>
+        <label>Menge in Liter<input name="l" value="0,35" inputmode="decimal"></label>
+        <p class="mini-note" id="oil-dlg-info"></p>
+        <button class="primary">Einfüllen</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Schrauben anziehen -->
+  <section id="flange-dlg" class="modal" hidden>
+    <div class="modal-box glass" style="max-width:560px">
+      <div class="modal-head"><h2>🎚 Zylinderschrauben anziehen</h2><button class="close-btn" data-close="flange-dlg">✕</button></div>
+      <p class="q-info">Klicke die 8 Schrauben in der Reihenfolge an, in der du sie anziehst. Stelle dann das Anziehmoment am Drehmomentschlüssel ein (M6, 8.8, leicht geölt – Tabellenbuch).</p>
+      <div id="flange-svg"></div>
+      <form id="flange-form" class="calc-form one">
+        <label>Anziehmoment M_A in Nm<input name="ma" placeholder="z. B. 8,3" inputmode="decimal" required></label>
+        <div class="ws-row"><button type="button" id="flange-undo" class="wide-btn">↶ Zurück</button><button class="primary">Anziehen</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Typenschild / Unterlagen / Info -->
+  <section id="info-dlg" class="modal" hidden>
+    <div class="modal-box wide glass">
+      <div class="modal-head"><h2 id="info-title"></h2><button class="close-btn" data-close="info-dlg">✕</button></div>
+      <div id="info-body"></div>
+    </div>
+  </section>
+
+  <!-- Anmeldung -->
+  <section id="auth" class="modal" hidden>
+    <div class="modal-box glass">
+      <button id="auth-close" class="close-btn" title="Schließen">✕</button>
+      <nav class="auth-tabs"><button class="auth-tab active" data-t="login">Anmelden</button><button class="auth-tab" data-t="register">Neu registrieren</button></nav>
+      <form id="auth-login" autocomplete="on">
+        <label>Klasse<select name="cls" id="login-class" required></select></label>
+        <div class="row2"><label>Vorname<input name="first" required maxlength="30" autocomplete="given-name"></label><label>1. Buchstabe Nachname<input name="last" required maxlength="2" placeholder="M"></label></div>
+        <label>Passwort<input name="pw" type="password" required autocomplete="current-password"></label>
+        <button type="submit" class="primary">Anmelden</button>
+      </form>
+      <form id="auth-register" hidden autocomplete="off">
+        <label>Klassencode <small>(bekommst du von deiner Lehrkraft)</small><input name="code" required maxlength="6" placeholder="z. B. K7P3QX" style="text-transform:uppercase"></label>
+        <div class="row2"><label>Vorname<input name="first" required maxlength="30"></label><label>1. Buchstabe Nachname<input name="last" required maxlength="2" placeholder="M"></label></div>
+        <div id="reg-check" class="reg-check"></div>
+        <div class="row2"><label>Passwort<input name="pw" type="password" required minlength="4" autocomplete="new-password"></label><label>Passwort wiederholen<input name="pw2" type="password" required minlength="4" autocomplete="new-password"></label></div>
+        <button type="submit" class="primary">Konto anlegen</button>
+        <p class="privacy">Gespeichert werden nur: Vorname, erster Buchstabe des Nachnamens, Klasse und deine Ergebnisse. Die Daten bleiben auf dem Schulserver.</p>
+      </form>
+      <p id="auth-msg" class="auth-msg"></p>
+    </div>
+  </section>
+
+  <!-- Quiz -->
+  <section id="quiz" class="modal" hidden>
+    <div class="modal-box wide glass">
+      <div class="modal-head"><h2>🧠 Quiz</h2><button id="quiz-close" class="close-btn" title="Schließen">✕</button></div>
+      <div id="quiz-body"></div>
+    </div>
+  </section>
+
+  <!-- Bestenliste -->
+  <section id="scores" class="modal" hidden>
+    <div class="modal-box wide glass">
+      <div class="modal-head"><h2>🏆 Bestenliste</h2><button id="scores-close" class="close-btn" title="Schließen">✕</button></div>
+      <div id="sc-filter" class="sc-filter"></div>
+      <nav class="sc-tabs"><button class="sc-tab active" data-t="total">Gesamt</button><button class="sc-tab" data-t="scen">Szenarien</button><button class="sc-tab" data-t="quiz">Quiz</button><button class="sc-tab" data-t="teams">Teams</button><button class="sc-tab" data-t="cls">Klassen</button><button class="sc-tab" data-t="rec">Erstlöser &amp; Bestzeiten</button></nav>
+      <div id="scores-body"></div>
+    </div>
+  </section>
+
+  <!-- Ansicht (rechte Leiste) -->
+  <nav class="controls glass">
+    <button data-toggle="side" class="active" title="Seitenleiste">☰ Menü</button>
+    <button data-toggle="section" title="Halbschnitt wie in der Zeichnung (S)">✂ Schnitt</button>
+    <button data-toggle="xray" title="Gehäuse durchsichtig (X)">👻 Röntgen</button>
+    <button data-toggle="explode" title="Explosionsansicht (E)">⇔ Explosion</button>
+    <button data-toggle="labels" title="Positionsnummern (L)">🏷 Pos.</button>
+    <button data-toggle="motor" class="active" title="Motor und Keilriemen anzeigen">⚙ Motor</button>
+    <button data-toggle="rotate" title="Automatisch drehen (R)">⟳ Drehen</button>
+    <button id="btn-overview" title="Zur Gesamtansicht (Pos1)">⌂ Ansicht</button>
+    <button id="btn-tray" title="Blick auf die Werkbank (Ablage)">🧰 Ablage</button>
+    <button id="btn-ar" title="Getriebe in Originalgröße auf den Tisch stellen (iPhone/iPad)">📱 AR</button>
+  </nav>
+
+  <!-- Werkzeugleiste -->
+  <nav id="bottom-dock" class="glass tool-dock"></nav>
+  <div id="explode-slider" class="glass" hidden><label>Explosion <input type="range" id="explode-range" min="0" max="100" value="70"></label></div>
+  <section id="comp-banner" class="glass" hidden></section>
+  <section id="report" class="modal" hidden>
+    <div class="modal-box wide glass">
+      <div class="modal-head"><div><h2 id="rep-title">Instandhaltungsbericht</h2><div id="rep-sub" class="sub"></div></div><button id="rep-close" class="close-btn" title="Später">✕</button></div>
+      <form id="rep-form" class="rep-form">
+        <label><b>1. Symptom</b> – Was wurde beobachtet?<textarea name="symptom" rows="2" maxlength="2000" placeholder="z. B. Ölfleck unter der Riemenscheibe, Ölstand unter MIN."></textarea></label>
+        <label><b>2. Diagnose</b> – Wie wurde die Ursache gefunden? Was war die Ursache?<textarea name="cause" rows="3" maxlength="2000" placeholder="z. B. Sichtprüfung im Probelauf: Ölfilm an der Abtriebswelle → RWDR 21 verhärtet."></textarea></label>
+        <label><b>3. Maßnahme</b> – Welche Teile wurden aus- und eingebaut bzw. ersetzt?<textarea name="action" rows="3" maxlength="2000" placeholder="z. B. Spannelement 36 und Riemenscheibe 35 ab, RWDR 21 ersetzt (Montagehülse), Öl ergänzt."></textarea></label>
+        <label><b>4. Test</b> – Wie wurde geprüft, dass alles funktioniert?<textarea name="result" rows="2" maxlength="2000" placeholder="z. B. Probelauf 10 min: dicht, ruhiger Lauf, 48 °C."></textarea></label>
+        <button type="button" id="rep-plan" class="wide-btn">📋 Arbeitsschritte aus dem Plan in „Maßnahme“ übernehmen</button>
+        <button type="submit" class="primary">Bericht speichern</button>
+        <p id="rep-msg" class="auth-msg"></p>
+      </form>
+    </div>
+  </section>
+  <div id="print-area"></div>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

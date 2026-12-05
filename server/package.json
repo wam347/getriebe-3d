@@ -1,0 +1,1 @@
+{"name":"getriebe3d-server","type":"module","private":true,"scripts":{"start":"node server.js","quiz":"node make-offline-quiz.js"}}

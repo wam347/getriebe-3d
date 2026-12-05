@@ -1,0 +1,5 @@
+Hier können PDFs oder Bilder für den Unterricht abgelegt werden (z. B. Zusammenbauzeichnung,
+Stückliste, Arbeitsblätter). Sie erscheinen in der App unter „📄 Unterlagen“.
+
+Ohne Neubau des Images: Dateien in den Docker-Datenordner kopieren (Volume getriebe3d-data → /data/unterlagen).
+Bitte nur Material hochladen, das im Unterricht verwendet werden darf (Urheberrecht der Verlage beachten).

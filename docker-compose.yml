@@ -1,0 +1,23 @@
+services:
+  getriebe3d:
+    build: .
+    image: getriebe3d:latest
+    pull_policy: build     # Portainer baut das Image bei jedem Redeploy aus dem Git-Stand neu
+    container_name: getriebe3d
+    ports:
+      - "8094:8080"          # links den Port ändern, falls 8094 belegt ist
+    environment:
+      # Start-Passwort für das Lehrer-Konto "admin" (nur beim allerersten Start).
+      # Danach in der Lehrer-Ansicht ändern. Ohne Angabe lautet es "lehrer".
+      - ADMIN_PASSWORD=
+      # Punkte: 1 Stern im Szenario / 1 richtige Quizantwort
+      - STAR_POINTS=10
+      - QUIZ_POINTS=2
+      # Automatische tägliche Sicherungen: so viele Tage aufheben
+      - BACKUP_KEEP=14
+    volumes:
+      - getriebe3d-data:/data   # Datenbank (Konten, Ergebnisse) und Unterlagen bleiben bei Updates erhalten
+    restart: unless-stopped
+
+volumes:
+  getriebe3d-data:
