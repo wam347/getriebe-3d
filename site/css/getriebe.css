@@ -142,3 +142,7 @@ body.ui-phone #side { bottom: 64px; }
 #btn-offline { margin-left: 6px; border-left: 1px solid rgba(255,255,255,.12) !important; }
 #btn-offline.ready { color: #86efac; }
 #btn-offline.off { color: #fbbf24; }
+.parts-docs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.parts-docs[hidden] { display: none; }
+.doc-chip { flex: 1 1 auto; text-align: center; padding: 7px 10px; border-radius: 9px; border: 1px solid rgba(56,189,248,.35); background: rgba(56,189,248,.1); color: #e2e8f0; text-decoration: none; font-size: 13px; }
+.doc-chip:hover { background: rgba(56,189,248,.22); }

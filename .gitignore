@@ -5,4 +5,3 @@ node_modules/
 *.db-shm
 # Arbeitsblätter mit Verlagsmaterial nicht ins öffentliche Repo
 site/unterlagen/*.pdf
-unterlagen/*.pdf

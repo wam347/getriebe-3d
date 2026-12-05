@@ -461,7 +461,7 @@ function setTab(t) {
   document.querySelectorAll('#side .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
   document.querySelectorAll('#side .tab-page').forEach(p => p.hidden = p.dataset.page !== t);
   $('#side').classList.add('open'); applyView();
-  if (t === 'plan') renderPlan(); if (t === 'parts') renderParts();
+  if (t === 'plan') renderPlan(); if (t === 'parts') { renderParts(); renderDocLinks(); }
 }
 document.querySelectorAll('#side .tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
@@ -664,11 +664,21 @@ function openPlate() {
     <p class="mini-note">Zahnräder: Stufe 1 m = ${GEAR.m1} mm, z = ${GEAR.z1}/${GEAR.z2} · Stufe 2 mₙ = ${GEAR.mn2} mm, z = ${GEAR.z3}/${GEAR.z4}, β ≈ ${fmtNum(GEAR.beta, 1)}° · Achsabstand ${GEAR.a} mm</p>`;
   $('#info-dlg').hidden = false;
 }
+// Anzeigename und Symbol für Unterlagen (Dateiname ohne Endung, ae/oe/ue → ä/ö/ü)
+const docTitle = (f) => f.replace(/\.[a-z]+$/i, '').replace(/_/g, ' ').replace(/ae/g, 'ä').replace(/oe/g, 'ö').replace(/ue/g, 'ü').replace(/Ae/g, 'Ä').replace(/Oe/g, 'Ö').replace(/Ue/g, 'Ü');
+const docIcon = (f) => /zeichnung/i.test(f) ? '📐' : /st(ü|ue)ckliste/i.test(f) ? '📋' : /^AB|arbeitsblatt/i.test(f) ? '📝' : /\.pdf$/i.test(f) ? '📄' : '🖼';
+// Schnellzugriff im Reiter „Teile“: Gesamtzeichnung und Stückliste öffnen
+async function renderDocLinks() {
+  let list = []; try { list = await (await fetch('api/unterlagen')).json(); } catch { }
+  const pick = list.filter(f => /zeichnung|st(ü|ue)ckliste/i.test(f));
+  $('#parts-docs').innerHTML = pick.map(f => `<a class="doc-chip" href="unterlagen/${encodeURIComponent(f)}" target="_blank" rel="noopener">${docIcon(f)} ${esc(docTitle(f))}</a>`).join('');
+  $('#parts-docs').hidden = !pick.length;
+}
 async function openDocs() {
   $('#info-title').textContent = '📄 Unterlagen';
   let list = [];
   try { list = await (await fetch('api/unterlagen')).json(); } catch { }
-  $('#info-body').innerHTML = (list.length ? `<ul class="docs">${list.map(f => `<li><a href="unterlagen/${encodeURIComponent(f)}" target="_blank" rel="noopener">${/\.pdf$/i.test(f) ? '📄' : '🖼'} ${esc(f)}</a></li>`).join('')}</ul>` : '<p class="q-info">Noch keine Unterlagen hinterlegt.</p>')
+  $('#info-body').innerHTML = (list.length ? `<ul class="docs">${list.map(f => `<li><a href="unterlagen/${encodeURIComponent(f)}" target="_blank" rel="noopener">${docIcon(f)} ${esc(docTitle(f))}</a></li>`).join('')}</ul>` : '<p class="q-info">Noch keine Unterlagen hinterlegt.</p>')
     + `<p class="mini-note">Lehrkraft: PDFs (Zusammenbauzeichnung, Stückliste, Arbeitsblätter) in den Ordner <code>unterlagen</code> im Docker-Datenordner (<code>/data/unterlagen</code>) oder im Projektordner legen – sie erscheinen dann hier. Bitte nur Material verwenden, das ihr im Unterricht nutzen dürft.</p>`;
   $('#info-dlg').hidden = false;
 }
