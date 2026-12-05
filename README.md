@@ -8,6 +8,8 @@ und speichert die Daten in SQLite. Aufbau, Lehrer-Ansicht und Konten wie bei **M
 - **3D-Modell des zweistufigen Stirnradgetriebes ST 2-45** (koaxial, i ≈ 10,17) mit allen 38 Positionen der Stückliste
   (Positionsnummern wie im Arbeitsblatt „Instandhaltung Getriebe“, Pos. 1–36, ergänzt um Gewindestift 37 und Einfüllschraube 38),
   Motor mit Rotex-Kupplung, Riemenscheibe mit Spannelement, Ölsumpf mit Schauglas, Typenschild
+- **Lage und Außenform wie in der Zusammenbauzeichnung SG 150 (Blatt 1):** Abtrieb links, Trennfuge mit Lagerdeckel und Antrieb rechts,
+  schräge Gehäuseoberkante, kegeliger Lagerdeckel, schräger Kammerboden (Ölsumpf an der Trennfuge), Lagerwand mit Kernaussparungen, Füße
 - **Ansichten:** ✂ Halbschnitt wie in der Zusammenbauzeichnung (Schnittflächen farbig), 👻 Röntgen, ⇔ Explosion (Regler),
   🏷 Positionsnummern, ⟳ Drehen, 🧰 Blick auf die Werkbank
 - **Werkstatt:** 25 Werkzeuge, Hilfs- und Prüfmittel. Jedes Teil hat seine Ausbau-Reihenfolge und das passende Werkzeug

@@ -47,7 +47,7 @@ scene.add(sun);
 const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.05, 60);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.6; controls.maxDistance = 14; controls.maxPolarAngle = Math.PI * 0.53;
-const HOME = { pos: new THREE.Vector3(1.9, 1.5, 6.0), target: new THREE.Vector3(-0.2, -0.45, 0.75) };
+const HOME = { pos: new THREE.Vector3(-0.35, 1.25, 6.4), target: new THREE.Vector3(-1.05, -0.45, 0.7) };
 const TRAYVIEW = { pos: new THREE.Vector3(0.1, 7.2, 8.2), target: new THREE.Vector3(0.1, -1.05, 2.75) };
 camera.position.copy(HOME.pos); controls.target.copy(HOME.target);
 
@@ -131,15 +131,15 @@ function explodeVec(e) {
   const deckel = [2, 5, 6, 10, 15, 19, 20, 22, 26, 30, 34, 37, 28, 29, 31, 23].includes(e.pos);
   const ab = [3, 8, 9, 11, 12, 17, 21, 24, 27, 35, 36].includes(e.pos);
   const rz = [4, 7, 13, 14, 16, 18, 25].includes(e.pos);
-  if (deckel) v.x = -120 + Math.min(0, c.x) * 0.9;
-  else if (ab) v.x = 40 + Math.max(0, c.x - 30) * 1.0;
-  else if (rz) { v.x = -40 + (c.x - 30) * 1.1; v.y = -60; v.z = 150; }
+  if (deckel) v.x = 120 + Math.max(0, c.x) * 0.9;
+  else if (ab) v.x = -40 + Math.min(0, c.x + 30) * 1.0;
+  else if (rz) { v.x = 40 + (c.x + 30) * 1.1; v.y = -60; v.z = 150; }
   else v.x = c.x * 0.5;
-  if ([28, 29].includes(e.pos)) v.x -= 60;
+  if ([28, 29].includes(e.pos)) v.x += 60;
   if ([25, 26, 27, 30, 37].includes(e.pos)) v.y += 40;
-  if ([32, 33].includes(e.pos)) v.x = 40 + (e.pos === 33 ? -10 : 0);
+  if ([32, 33].includes(e.pos)) { v.x = 0; v.z = e.pos === 33 ? 30 : 45; }
   if (e.pos === 38) v.y = 50;
-  if (e.pos === 23) v.x = -60;
+  if (e.pos === 23) v.x = 60;
   return v;
 }
 function updateTargets(animate = true) {
@@ -557,13 +557,13 @@ function stopSound() { if (!audio) return; try { audio.o.stop(); clearInterval(a
 
 // ================================================================ Schrauben anziehen (Kreuzfolge)
 let flangePick = [];
-const FC = { y: -25, z: 0 };
+const FC = { y: -20, z: 0 };
 function openFlange() {
   flangePick = []; renderFlange(); $('#flange-form').ma.value = ''; $('#flange-dlg').hidden = false;
 }
 function renderFlange() {
   const W2 = 320, H2 = 300, sx = (z) => W2 / 2 + z * 2.3, sy = (y) => 150 - (y - FC.y) * 1.55;
-  $('#flange-svg').innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" class="flange-svg"><rect x="${sx(-56)}" y="${sy(55)}" width="${112 * 2.3}" height="${160 * 1.55}" rx="16" class="fl"/><circle cx="${sx(0)}" cy="${sy(0)}" r="${44 * 1.55}" class="hole"/>
+  $('#flange-svg').innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" class="flange-svg"><rect x="${sx(-56)}" y="${sy(58)}" width="${112 * 2.3}" height="${156 * 1.55}" rx="16" class="fl"/><circle cx="${sx(0)}" cy="${sy(0)}" r="${55 * 1.55}" class="hood"/><circle cx="${sx(0)}" cy="${sy(0)}" r="${26 * 1.55}" class="hole"/>
     ${SCREW_POS.map((p, i) => { const k = flangePick.indexOf(i); return `<g class="sc ${k >= 0 ? 'on' : ''}" data-i="${i}"><circle cx="${sx(p.z)}" cy="${sy(p.y)}" r="15"/><text x="${sx(p.z)}" y="${sy(p.y) + 5}">${k >= 0 ? k + 1 : ''}</text></g>`; }).join('')}</svg>`;
   $('#flange-svg').querySelectorAll('.sc').forEach(g => g.onclick = () => { const i = +g.dataset.i; if (!flangePick.includes(i)) { flangePick.push(i); renderFlange(); } });
 }
@@ -623,7 +623,7 @@ function startFlow() {
   if (W.probe.running) toggleProbe();
   stopFlow(); if (!needAssembled()) return;
   view._prevSection = view.section; view.section = true; view.explode = 0; applyView(); updateTargets();
-  flyTo(new THREE.Vector3(-0.1, 0.55, 3.2), new THREE.Vector3(0.05, -0.25, 0), 1);
+  flyTo(new THREE.Vector3(-0.75, 0.5, 3.4), new THREE.Vector3(-0.55, -0.3, 0), 1);
   flowRun = { i: 0, playing: true };
   const b = $('#seq-banner'); b.classList.add('open'); b.classList.remove('probe');
   $('#seq-kind').textContent = '⚡ KRAFTFLUSS'; $('#seq-extra').innerHTML = '';
@@ -650,7 +650,7 @@ $('#seq-play').onclick = () => { if (flowRun) { flowRun.playing = !flowRun.playi
 function startFlowQuiz() {
   stopFlow(); if (!needAssembled()) return;
   view._prevSection = view.section; view.section = true; view.explode = 0; applyView(); updateTargets();
-  flyTo(new THREE.Vector3(-0.1, 0.55, 3.2), new THREE.Vector3(0.05, -0.25, 0), 1);
+  flyTo(new THREE.Vector3(-0.75, 0.5, 3.4), new THREE.Vector3(-0.55, -0.3, 0), 1);
   flowQuiz = { i: 0, errors: 0 };
   setGlow(FLOW_AB[0], HL.ok, 0.6);
   const b = $('#seq-banner'); b.classList.add('open'); b.classList.remove('probe');
@@ -983,7 +983,7 @@ const taskBoard = createTasks({
     else if (kind === 'calc') calc.open(arg);
     else if (kind === 'flow') startFlow();
     else if (kind === 'flowquiz') startFlowQuiz();
-    else if (kind === 'plate') { flyTo(new THREE.Vector3(0.6, 0.25, 1.6), new THREE.Vector3(0.4, 0.1, 0.4)); openPlate(); }
+    else if (kind === 'plate') { flyTo(new THREE.Vector3(-0.7, 0.25, 1.7), new THREE.Vector3(-0.84, 0.1, 0.45)); openPlate(); }
     else if (kind === 'select') { select(+arg); focusPart(+arg); }
     else if (kind === 'section') document.querySelector('[data-toggle="section"]').click();
     else setTab('work');
